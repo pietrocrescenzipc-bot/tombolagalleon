@@ -616,11 +616,16 @@ function checkAutomaticWins(){
 }
 function confirmAndCloseWinnerModal(){
   stopAllAudioCompletely();
-  if(activeWinnerObj){confirmedWinnersObjects.push(activeWinnerObj);db.ref(R('allWinnersList')).set(confirmedWinnersObjects)}
-  db.ref(R('currentWinner')).remove().then(()=>{
-    currentStageIndex++;db.ref(R('gameState/currentStageIndex')).set(currentStageIndex);
-    document.getElementById('winner-modal').style.display='none';document.getElementById('regia-win-alert').style.display='none';resumeBgMusic();
-    if(currentStageIndex>=PRIZE_STAGES.length){db.ref(R('gameOver')).set(true)}
+  const hide=()=>{document.getElementById('winner-modal').style.display='none';document.getElementById('regia-win-alert').style.display='none';resumeBgMusic()};
+  const w=activeWinnerObj;if(!w){hide();return}
+  let finalW=w;
+  // Sicuro anche con più telefoni in regia: solo il primo "Convalida" conta, gli altri non fanno nulla
+  db.ref(R('currentWinner')).transaction(cur=>{if(!cur||!sameWinner(cur,w))return;finalW=cur;return null},(err,committed)=>{
+    hide();if(err||!committed)return;
+    db.ref(R('allWinnersList')).transaction(list=>{const arr=Array.isArray(list)?list.slice():Object.values(list||{});if(arr.some(x=>sameWinner(x,finalW)))return arr;arr.push(finalW);return arr});
+    const next=PRIZE_STAGES.indexOf(finalW.stage)+1;
+    db.ref(R('gameState/currentStageIndex')).transaction(v=>Math.max(v||0,next));
+    if(next>=PRIZE_STAGES.length){db.ref(R('gameOver')).set(true)}
   });
 }
 function resetGame(){
