@@ -14,6 +14,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.20/dist/connect.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
   <style>
     :root { --bg-dark:#0a0e17; --card-bg:#161f30; --gold:#f39c12; --gold-light:#f1c40f; --oval-3d-blue:radial-gradient(ellipse at 35% 30%, #4a6899 0%, #1d2f4e 55%, #0d1728 100%); --oval-3d-orange:radial-gradient(ellipse at 35% 30%, #ffe380 0%, #ff8000 50%, #b33600 100%); --text-light:#ffffff; }
     *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif}
@@ -186,7 +187,7 @@
 
   <header id="main-header"><div class="brand-title" id="brand-header-title">PMU & THE GALLEON</div><div class="nav-tabs" id="header-nav-tabs"><button class="tab-btn" onclick="openIntroOverlay()" style="background:#2a3b54;color:#fff;border-color:var(--gold);">🏠 Home</button><button class="tab-btn" onclick="toggleAudio()" id="btn-audio" style="background:#222e42;color:var(--gold-light);border-color:var(--gold);">🔇 Musica: OFF</button><button class="tab-btn active" onclick="switchView('tabellone')" id="btn-tabellone">Maxischermo</button><button class="tab-btn" onclick="switchView('regia')" id="btn-regia">Regia</button><button class="tab-btn" onclick="switchView('giocatore')" id="btn-giocatore">Le mie Cartelle</button><button class="tab-btn" onclick="switchView('stampa')" id="btn-stampa">Pass QR</button></div></header>
   <div id="view-tabellone" class="view-section active"><div class="top-banner"><div class="banner-text" id="banner-main-title">Pallavolo Media Umbra & The Galleon Pizzeria</div><div style="display:flex;gap:8px;align-items:center;"><div class="last-drawn-widget"><span class="last-drawn-label">Ultimo:</span><div class="last-drawn-number-badge" id="banner-last-drawn-val">--</div></div><button class="fullscreen-btn" id="btn-back-to-cards" style="display:none;background:#38bdf8;color:#000;" onclick="switchView('giocatore')">🎯 Le mie Cartelle</button><button class="fullscreen-btn" onclick="toggleFullscreen()">FULLSCREEN</button></div></div><div class="grid-90" id="board-grid"></div><div class="current-prize-banner-box"><div class="current-prize-text" id="board-current-prize-display">🎯 SI GIOCA PER: <span style="color:#fff;">AMBO</span> — PREMIO: <span style="color:var(--gold-light);">Buono Caffè</span></div></div></div>
-  <div id="view-regia" class="view-section"><div id="regia-login" class="panel-card" style="max-width:380px;margin:40px auto;text-align:center;"><h3 class="panel-title">Accesso Regia</h3><div class="form-group"><input type="password" id="regia-pass" placeholder="Inserisci password"></div><button class="btn" onclick="checkRegiaAuth()">Accedi</button><div style="margin-top:15px;border-top:1px solid #2a3b54;padding-top:12px;"><a href="#" onclick="openRecoveryModal()" style="color:var(--gold-light);font-size:.85rem;text-decoration:underline;">🔑 Password dimenticata? Richiedi via WhatsApp o Mail</a></div></div><div id="regia-content" style="display:none;"><div id="polli-banner" style="display:none;"></div><div class="current-stage-badge">🎯 PREMIO ATTUALMENTE IN PALIO: <span id="current-stage-display" style="color:var(--gold);font-size:1.3rem;">AMBO</span></div><div id="regia-win-alert" class="regia-alert-box"><h2 style="font-size:1.4rem;color:#fff;margin-bottom:6px;">🎉 ATTENZIONE REGIA: NUOVA VINCITA IN SALA! 🎉</h2><p id="regia-win-alert-text" style="font-size:1.1rem;color:var(--gold-light);margin-bottom:12px;"></p><div id="regia-win-souvenir" style="margin-bottom:10px;"></div><button class="btn btn-sm btn-success" style="padding:12px 20px;font-size:1.05rem;" onclick="confirmAndCloseWinnerModal()">✓ Convalida Vincita e Passa al Premio Successivo</button></div><div class="panel-card" style="margin-bottom:20px;"><h3 class="panel-title">👥 Organizzatori e Collaboratori</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;"><div class="form-group"><label>Titolo Testata / Brand</label><input type="text" id="cfg-brand" value="PMU & The Galleon"></div><div class="form-group"><label>Titolo Banner Maxischermo</label><input type="text" id="cfg-banner" value="Pallavolo Media Umbra & The Galleon Pizzeria"></div></div><button class="btn btn-sm btn-success" onclick="saveOrganizersConfig()">Salva Nomi Organizzatori</button></div><div class="panel-card" id="polli-panel" style="margin-bottom:20px;"><h3 class="panel-title">🎨 Caricature AI dei Vincitori</h3><div id="polli-balance" style="color:#aaa;font-size:.85rem;margin-bottom:8px;"></div><p style="color:#ccc;font-size:.9rem;margin-bottom:10px;line-height:1.4;">Quando qualcuno vince, questa Regia fa disegnare la caricatura dal suo selfie (Pollinations, circa 2 centesimi l'una) e la mostra su tutti gli schermi. Va collegata una volta sola su questo dispositivo.</p><polli-connect id="polli-connect" budget="15" expiry="90" permissions="usage" models="bytedance/seedream-5.0-flash,black-forest-labs/flux.2-klein-4b"></polli-connect><div class="form-group" style="max-width:420px;margin-top:10px;"><label>Sfondo delle caricature</label><select id="caricature-theme" onchange="saveCaricatureTheme(this.value)"></select></div><div id="polli-status" class="polli-status ko">⚠️ Non collegato: i vincitori verranno mostrati solo con il selfie.</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><label for="polli-test-input" class="btn btn-sm" style="background:#3498db;color:#fff;cursor:pointer;">🧪 Prova con un selfie</label><input type="file" id="polli-test-input" accept="image/*" style="display:none;" onchange="testCaricature(event)"><button class="btn btn-sm btn-danger" onclick="forgetPolliKey()">Scollega da questo dispositivo</button></div><div id="polli-test-result" style="margin-top:12px;text-align:center;"></div></div><div class="panel-card" style="margin-bottom:20px;"><h3 class="panel-title">🖨️ Foto Ricordo dei Vincitori</h3><p style="color:#ccc;font-size:.9rem;margin-bottom:10px;">Formato 2×3 per la stampante istantanea Kodak: scarica (o condividi dal telefono) e stampa dall'app Kodak.</p><div id="souvenir-list"><i style="color:#777">Ancora nessuna caricatura in questa partita.</i></div></div><div class="panel-card" style="margin-bottom:20px;"><h3 class="panel-title">🎁 Personalizzazione Premi in Palio</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;"><div class="form-group"><label>Premio AMBO</label><input type="text" id="prize-ambo" value="Buono Caffè"></div><div class="form-group"><label>Premio TERNO</label><input type="text" id="prize-terno" value="Birra Media"></div><div class="form-group"><label>Premio QUATERNA</label><input type="text" id="prize-quaterna" value="Pizza Omaggio"></div><div class="form-group"><label>Premio CINQUINA</label><input type="text" id="prize-cinquina" value="Menu Cena per 2"></div><div class="form-group"><label>Premio TOMBOLA</label><input type="text" id="prize-tombola" value="Super Premio Finale"></div><div class="form-group"><label>Premio TOMBOLINO</label><input type="text" id="prize-tombolino" value="Cesto Natalizio / Speciale"></div></div><button class="btn btn-sm btn-success" onclick="savePrizesConfig()">Salva Configurazione Premi</button></div><div class="regia-grid"><div class="panel-card"><h3 class="panel-title">Controllo Estrazione</h3><div style="margin-bottom:25px;"><button class="btn btn-success" style="padding:16px;font-size:1.2rem;width:100%;" onclick="drawNumber()">🎲 ESTRAI NUMERO</button></div><h4 style="color:var(--gold);margin-bottom:10px;">Verifica Manuale Vincite</h4><button class="btn btn-sm" style="background:#222e42;color:#fff;border:1px solid #3a4b68;width:100%;padding:12px;margin-bottom:25px;" onclick="checkAutomaticWins()">🔍 Scansiona e Verifica Vincite</button><div style="background:rgba(231,76,60,.1);padding:15px;border-radius:8px;border:1px solid #e74c3c;margin-top:40px;"><div style="font-size:.85rem;color:#e74c3c;font-weight:bold;margin-bottom:8px;">⚠️ ZONA PERICOLOSA (NUOVA PARTITA)</div><button class="btn btn-danger" style="background:#900C3F;" onclick="resetGame()">🔄 Azzera e Inizia Nuova Partita</button></div></div><div class="panel-card"><h3 class="panel-title">Partecipanti e Approvazioni <span id="participants-count" style="color:var(--gold);font-size:1.1rem;">(Totale: 0)</span></h3><div id="regia-cards-list" style="max-height:450px;overflow-y:auto;"><i>Nessun partecipante registrato.</i></div></div></div></div></div>
+  <div id="view-regia" class="view-section"><div id="regia-login" class="panel-card" style="max-width:380px;margin:40px auto;text-align:center;"><h3 class="panel-title">Accesso Regia</h3><div class="form-group"><input type="email" id="regia-email" placeholder="Email regia" autocomplete="username"></div><div class="form-group"><input type="password" id="regia-pass" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')checkRegiaAuth()"></div><button class="btn" id="regia-login-btn" onclick="checkRegiaAuth()">Accedi</button><div style="margin-top:15px;border-top:1px solid #2a3b54;padding-top:12px;"><a href="#" onclick="openRecoveryModal()" style="color:var(--gold-light);font-size:.85rem;text-decoration:underline;">🔑 Password dimenticata? Richiedi via WhatsApp o Mail</a></div></div><div id="regia-content" style="display:none;"><div style="text-align:right;margin-bottom:8px;"><button class="btn btn-sm" style="background:#222e42;color:#aaa;border:1px solid #3a4b68;" onclick="regiaLogout()">Esci dalla regia</button></div><div id="polli-banner" style="display:none;"></div><div class="current-stage-badge">🎯 PREMIO ATTUALMENTE IN PALIO: <span id="current-stage-display" style="color:var(--gold);font-size:1.3rem;">AMBO</span></div><div id="regia-win-alert" class="regia-alert-box"><h2 style="font-size:1.4rem;color:#fff;margin-bottom:6px;">🎉 ATTENZIONE REGIA: NUOVA VINCITA IN SALA! 🎉</h2><p id="regia-win-alert-text" style="font-size:1.1rem;color:var(--gold-light);margin-bottom:12px;"></p><div id="regia-win-souvenir" style="margin-bottom:10px;"></div><button class="btn btn-sm btn-success" style="padding:12px 20px;font-size:1.05rem;" onclick="confirmAndCloseWinnerModal()">✓ Convalida Vincita e Passa al Premio Successivo</button></div><div class="panel-card" style="margin-bottom:20px;"><h3 class="panel-title">👥 Organizzatori e Collaboratori</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;"><div class="form-group"><label>Titolo Testata / Brand</label><input type="text" id="cfg-brand" value="PMU & The Galleon"></div><div class="form-group"><label>Titolo Banner Maxischermo</label><input type="text" id="cfg-banner" value="Pallavolo Media Umbra & The Galleon Pizzeria"></div></div><button class="btn btn-sm btn-success" onclick="saveOrganizersConfig()">Salva Nomi Organizzatori</button></div><div class="panel-card" id="polli-panel" style="margin-bottom:20px;"><h3 class="panel-title">🎨 Caricature AI dei Vincitori</h3><div id="polli-balance" style="color:#aaa;font-size:.85rem;margin-bottom:8px;"></div><p style="color:#ccc;font-size:.9rem;margin-bottom:10px;line-height:1.4;">Quando qualcuno vince, questa Regia fa disegnare la caricatura dal suo selfie (Pollinations, circa 2 centesimi l'una) e la mostra su tutti gli schermi. Va collegata una volta sola su questo dispositivo.</p><polli-connect id="polli-connect" budget="15" expiry="90" permissions="usage" models="bytedance/seedream-5.0-flash,black-forest-labs/flux.2-klein-4b"></polli-connect><div class="form-group" style="max-width:420px;margin-top:10px;"><label>Sfondo delle caricature</label><select id="caricature-theme" onchange="saveCaricatureTheme(this.value)"></select></div><div id="polli-status" class="polli-status ko">⚠️ Non collegato: i vincitori verranno mostrati solo con il selfie.</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><label for="polli-test-input" class="btn btn-sm" style="background:#3498db;color:#fff;cursor:pointer;">🧪 Prova con un selfie</label><input type="file" id="polli-test-input" accept="image/*" style="display:none;" onchange="testCaricature(event)"><button class="btn btn-sm btn-danger" onclick="forgetPolliKey()">Scollega da questo dispositivo</button></div><div id="polli-test-result" style="margin-top:12px;text-align:center;"></div></div><div class="panel-card" style="margin-bottom:20px;"><h3 class="panel-title">🖨️ Foto Ricordo dei Vincitori</h3><p style="color:#ccc;font-size:.9rem;margin-bottom:10px;">Formato 2×3 per la stampante istantanea Kodak: scarica (o condividi dal telefono) e stampa dall'app Kodak.</p><div id="souvenir-list"><i style="color:#777">Ancora nessuna caricatura in questa partita.</i></div></div><div class="panel-card" style="margin-bottom:20px;"><h3 class="panel-title">🎁 Personalizzazione Premi in Palio</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;"><div class="form-group"><label>Premio AMBO</label><input type="text" id="prize-ambo" value="Buono Caffè"></div><div class="form-group"><label>Premio TERNO</label><input type="text" id="prize-terno" value="Birra Media"></div><div class="form-group"><label>Premio QUATERNA</label><input type="text" id="prize-quaterna" value="Pizza Omaggio"></div><div class="form-group"><label>Premio CINQUINA</label><input type="text" id="prize-cinquina" value="Menu Cena per 2"></div><div class="form-group"><label>Premio TOMBOLA</label><input type="text" id="prize-tombola" value="Super Premio Finale"></div><div class="form-group"><label>Premio TOMBOLINO</label><input type="text" id="prize-tombolino" value="Cesto Natalizio / Speciale"></div></div><button class="btn btn-sm btn-success" onclick="savePrizesConfig()">Salva Configurazione Premi</button></div><div class="regia-grid"><div class="panel-card"><h3 class="panel-title">Controllo Estrazione</h3><div style="margin-bottom:25px;"><button class="btn btn-success" style="padding:16px;font-size:1.2rem;width:100%;" onclick="drawNumber()">🎲 ESTRAI NUMERO</button></div><h4 style="color:var(--gold);margin-bottom:10px;">Verifica Manuale Vincite</h4><button class="btn btn-sm" style="background:#222e42;color:#fff;border:1px solid #3a4b68;width:100%;padding:12px;margin-bottom:25px;" onclick="checkAutomaticWins()">🔍 Scansiona e Verifica Vincite</button><div style="background:rgba(231,76,60,.1);padding:15px;border-radius:8px;border:1px solid #e74c3c;margin-top:40px;"><div style="font-size:.85rem;color:#e74c3c;font-weight:bold;margin-bottom:8px;">⚠️ ZONA PERICOLOSA (NUOVA PARTITA)</div><button class="btn btn-danger" style="background:#900C3F;" onclick="resetGame()">🔄 Azzera e Inizia Nuova Partita</button></div></div><div class="panel-card"><h3 class="panel-title">Partecipanti e Approvazioni <span id="participants-count" style="color:var(--gold);font-size:1.1rem;">(Totale: 0)</span></h3><div id="regia-cards-list" style="max-height:450px;overflow-y:auto;"><i>Nessun partecipante registrato.</i></div></div></div></div></div>
   <div id="view-giocatore" class="view-section"><div style="text-align:right;padding:8px 15px 0 0;"><button class="btn btn-sm" style="background:#38bdf8;color:#000;font-weight:bold;padding:8px 16px;font-size:.95rem;box-shadow:0 3px 10px rgba(0,0,0,.3);" onclick="switchView('tabellone')">📺 Vedi Maxischermo Tabellone</button></div><div id="player-form-container" class="player-header"><h3 style="color:var(--gold);margin-bottom:10px;font-size:1.3rem;">Crea le tue Cartelle</h3><img id="player-photo-preview" src="" class="photo-preview" alt="Foto Profilo"><div style="display:flex;gap:8px;justify-content:center;margin-bottom:15px;flex-wrap:wrap;"><label for="camera-input" class="btn btn-sm" style="background:#e74c3c;color:#fff;cursor:pointer;">📸 Scatta Selfie</label><input type="file" id="camera-input" accept="image/*" capture="user" style="display:none;" onchange="handlePhotoUpload(event)"><label for="gallery-input" class="btn btn-sm" style="background:#3498db;color:#fff;cursor:pointer;">📁 Scegli da Galleria</label><input type="file" id="gallery-input" accept="image/*" style="display:none;" onchange="handlePhotoUpload(event)"></div><div class="form-group" style="max-width:320px;margin:0 auto 12px auto;"><input type="text" id="player-name" placeholder="Inserisci Nome e Cognome"></div><div class="form-group" style="max-width:320px;margin:0 auto 15px auto;text-align:left;"><label style="color:var(--gold);font-weight:bold;">Modalità Iniziale di Marcatura:</label><select id="play-mode" style="margin-top:4px;"><option value="auto">🤖 Automatica (Segna il sistema)</option><option value="manual">✍️ Manuale (Segno io con un tocco)</option></select></div><button class="btn" id="generate-card-btn" style="max-width:320px;margin:0 auto;" onclick="addPlayerCard()">+ Genera Nuova Cartella</button><div style="margin-top:15px;"><a href="#" onclick="openRecoveryModal()" style="color:var(--gold-light);font-size:.85rem;text-decoration:underline;">🔑 Assistenza / Recupero Credenziali</a></div></div><div id="add-more-container" style="text-align:center;margin-bottom:20px;display:none;"><button class="btn btn-sm btn-success" onclick="showPlayerForm()" style="max-width:260px;">+ Genera un'altra Cartella</button></div><div id="player-cards-list"></div></div>
   <div id="view-stampa" class="view-section" style="text-align:center;"><div class="panel-card" style="display:inline-block;"><h3 class="panel-title">QR Code Tavolo Cliente</h3><p style="margin-bottom:15px;color:#ccc;">Scansiona questo QR Code per generare le tue cartelle.</p><div id="qrcode-global" style="background:#fff;padding:15px;display:inline-block;border-radius:8px;"></div></div></div>
   <div id="recovery-modal" style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(10,14,23,.95);z-index:10001;display:none;justify-content:center;align-items:center;padding:15px;"><div class="panel-card" style="max-width:420px;width:100%;text-align:center;border:3px solid var(--gold);"><h3 class="panel-title" style="font-size:1.3rem;">🔑 Recupero o Assistenza</h3><p style="font-size:.9rem;color:#ccc;margin-bottom:20px;">Scegli come desideri contattare l'amministratore o recuperare i dati della serata:</p><div style="display:flex;flex-direction:column;gap:12px;"><button class="btn" style="background:#25d366;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-size:1.05rem;" onclick="recoverViaWhatsApp()">💬 Invia messaggio WhatsApp</button><button class="btn" style="background:#3498db;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-size:1.05rem;" onclick="recoverViaEmail()">✉️ Invia richiesta via Email</button></div><button class="btn btn-danger" style="margin-top:25px;padding:10px;" onclick="closeRecoveryModal()">Chiudi</button></div></div>
@@ -196,7 +197,10 @@
   <div id="game-over-overlay"><div class="game-over-title">GAME OVER!</div><div class="game-over-subtitle">🏆 I Nostri Grandi Vincitori della Partita 🏆</div><div id="final-winners-container" class="final-winners-grid"></div><p style="color:var(--gold-light);font-size:1.1rem;margin-top:10px;">⏳ Preparazione prossima partita...</p></div>
   <div id="next-game-overlay"><div class="rejoin-callout-box">⏳ LA PROSSIMA PARTITA INIZIERÀ TRA POCHISSIMO!<br/><span style="font-size:.6em;color:#fff;">SCANSIONA IL QR CODE QUI SOTTO E GENERA LE TUE CARTELLE:</span></div><div class="qr-container-nextgame"><div id="qrcode-nextgame"></div></div><button class="btn btn-sm btn-danger" style="width:90vw;max-width:420px;padding:18px;font-size:1.2rem;background:#900C3F;border-radius:12px;margin-top:5px;box-shadow:0 4px 15px rgba(0,0,0,.5);flex-shrink:0;" onclick="resetGame()">🔄 Inizia Nuova Partita (Area Regia)</button></div>
 <script>
-const firebaseConfig={databaseURL:"https://tombola-galleon-default-rtdb.firebaseio.com"}; firebase.initializeApp(firebaseConfig); const db=firebase.database();
+const firebaseConfig={apiKey:"AIzaSyCBuKoHPYyfJBIoT0dsAcxG9WWS1UrWNFA",authDomain:"tombola-galleon.firebaseapp.com",databaseURL:"https://tombola-galleon-default-rtdb.firebaseio.com",projectId:"tombola-galleon",appId:"1:1035800661041:web:fd5408b1a37067ec45d910"}; firebase.initializeApp(firebaseConfig); const db=firebase.database(); const auth=firebase.auth();
+// Sul sito ufficiale (github.io) si usano i dati veri; ovunque altrove (prove) uno spazio separato "test_env".
+const IS_PROD=location.hostname.endsWith('github.io'); const DBROOT=IS_PROD?'':'test_env/'; const R=p=>DBROOT+p;
+let listenersStarted=false, authReady=false;
 const smorfia={1:"L'Italia",2:"'A piccerella",3:"'A gatta",4:"'O fierno",5:"'A mano",6:"Chella ca guarda 'n terra",7:"Rifutt' e miez'",8:"E' Sposaliz'",9:"Figlio 'e nnove mese",10:"'A fasula",11:"E' surice",12:"'E surdate",13:"Sant'Antoni'",14:"E' buco 'e culo",15:"Il ragazzo",16:"'O culo",17:"'A disgrazia",18:"'O sang",19:"E' risate",20:"La festa",21:"La donna nuda",22:"'O pazzo",23:"'O scemo",24:"Le guardie",25:"Natale",26:"Ninetta",27:"Il vaso",28:"I zizie",29:"Il padre dei bimbi",30:"Le palle del tenente",31:"Il padrone di casa",32:"Il capitone",33:"L'anni 'e Cristo",34:"La testa",35:"L'uccellino",36:"Le castagnette",37:"Il monaco",38:"Le mazzate",39:"La corda al collo",40:"Il secchio",41:"Il coltello",42:"Il caffè",43:"La donna di balcone",44:"Le prigioni",45:"Il vino buono",46:"I denari",47:"Il morto",48:"'O morte que parla",49:"La carne",50:"Il pane",51:"Il giardino",52:"La madre",53:"Il vecchio",54:"Il cappello",55:"La musica",56:"La caduta",57:"Il gobbo",58:"Il patto",59:"I peli",60:"Il lamento",61:"Il cacciatore",62:"Il morto acciso",63:"La sposa",64:"La marsina",65:"Il pianto",66:"Le due zitelle",67:"Il totano",68:"La zuppa cotta",69:"Sott'e 'ncoppa",70:"Il palazzo",71:"L'uomo di merda",72:"La meraviglia",73:"L'ospedale",74:"La grotta",75:"Pullecenella",76:"La fontana",77:"'E diavule",78:"La bella figliola",79:"Il ladro",80:"La bocca",81:"I fior",82:"La tavola imbandita",83:"Il maltempo",84:"La chiesa",85:"Le anime del purgatorio",86:"La bottega",87:"I pidocchi",88:"I caciocavalli",89:"La vecchia",90:"'A paura"};
 const PRIZE_STAGES=['AMBO','TERNO','QUATERNA','CINQUINA','TOMBOLA','TOMBOLINO'];
 
@@ -231,7 +235,7 @@ function caricaturePrompt(){const k=pickThemeKey();const t=CARICATURE_THEMES.fin
 function renderThemeSelect(){const sel=document.getElementById('caricature-theme');if(!sel)return;
   if(!sel.options.length){sel.innerHTML=CARICATURE_THEMES.map(t=>`<option value="${t[0]}">${t[1]}</option>`).join('')+'<option value="sorpresa">🎲 A sorpresa (uno diverso per ogni vincitore)</option>'}
   sel.value=caricatureTheme}
-function saveCaricatureTheme(v){caricatureTheme=v;db.ref('config').update({caricatureTheme:v})}
+function saveCaricatureTheme(v){caricatureTheme=v;db.ref(R('config')).update({caricatureTheme:v})}
 function getPolliKey(){try{return localStorage.getItem('polli_key')||''}catch(e){return ''}}
 function setPolliKey(k){const prev=getPolliKey();try{if(k)localStorage.setItem('polli_key',k);else localStorage.removeItem('polli_key')}catch(e){}updatePolliStatus();if(k&&k!==prev)checkPolliHealth()}
 function forgetPolliKey(){if(confirm('Scollegare Pollinations da questo dispositivo?')){setPolliKey('');try{sessionStorage.clear()}catch(e){}}}
@@ -312,16 +316,16 @@ function friendlyPolliError(e){
 function sameWinner(a,b){return a&&b&&a.cardId===b.cardId&&a.stage===b.stage}
 function maybeStartCaricature(winner){
   if(!regiaAuth||!winner||winner.caricatureUrl||winner.caricatureStatus||!getPolliKey())return;
-  db.ref('currentWinner').transaction(cur=>{if(!cur||!sameWinner(cur,winner)||cur.caricatureStatus||cur.caricatureUrl)return;cur.caricatureStatus='drawing';return cur},(err,committed)=>{
+  db.ref(R('currentWinner')).transaction(cur=>{if(!cur||!sameWinner(cur,winner)||cur.caricatureStatus||cur.caricatureUrl)return;cur.caricatureStatus='drawing';return cur},(err,committed)=>{
     if(err||!committed)return;
     generateAICaricature(winner.photo).then(url=>{
-      db.ref('currentWinner').transaction(cur=>{if(!cur||!sameWinner(cur,winner))return;cur.caricatureUrl=url;cur.caricatureStatus='done';return cur});
-      db.ref('cards/'+winner.cardId).transaction(c=>{if(!c)return;c.caricatureUrl=url;return c});
+      db.ref(R('currentWinner')).transaction(cur=>{if(!cur||!sameWinner(cur,winner))return;cur.caricatureUrl=url;cur.caricatureStatus='done';return cur});
+      db.ref(R('cards/'+winner.cardId)).transaction(c=>{if(!c)return;c.caricatureUrl=url;return c});
       // se la vincita e' gia' stata convalidata, aggiorna anche l'elenco finale
-      db.ref('allWinnersList').transaction(list=>{if(!list)return;let ch=false;(Array.isArray(list)?list:Object.values(list)).forEach(w=>{if(sameWinner(w,winner)&&!w.caricatureUrl){w.caricatureUrl=url;ch=true}});return ch?list:undefined});
+      db.ref(R('allWinnersList')).transaction(list=>{if(!list)return;let ch=false;(Array.isArray(list)?list:Object.values(list)).forEach(w=>{if(sameWinner(w,winner)&&!w.caricatureUrl){w.caricatureUrl=url;ch=true}});return ch?list:undefined});
     }).catch(e=>{
       console.warn(e);
-      db.ref('currentWinner').transaction(cur=>{if(!cur||!sameWinner(cur,winner))return;cur.caricatureStatus='failed';return cur});
+      db.ref(R('currentWinner')).transaction(cur=>{if(!cur||!sameWinner(cur,winner))return;cur.caricatureStatus='failed';return cur});
       const t=document.getElementById('regia-win-alert-text');if(t)t.innerText+=`\n(${friendlyPolliError(e)})`;
     });
   });
@@ -444,8 +448,8 @@ function closeIntroOverlayAndFullscreen(){
   }
 }
 
-function recoverViaWhatsApp(){const phoneNumber="393391318613";const text=encodeURIComponent("Ciao! Ho richiesto il recupero delle credenziali per la Tombola PMU & The Galleon. La password della regia è: 27");window.open(`https://wa.me/${phoneNumber}?text=${text}`,'_blank')}
-function recoverViaEmail(){const email="supporto@pmu-galleon.it";const subject=encodeURIComponent("Recupero Password / Assistenza Tombola");const body=encodeURIComponent("Salve, richiedo assistenza o il recupero delle credenziali per la Tombola PMU & The Galleon. Password regia: 27");window.location.href=`mailto:${email}?subject=${subject}&body=${body}`}
+function recoverViaWhatsApp(){const phoneNumber="393391318613";const text=encodeURIComponent("Ciao! Ho richiesto il recupero delle credenziali per la Tombola PMU & The Galleon. Mi serve aiuto con l'accesso alla regia.");window.open(`https://wa.me/${phoneNumber}?text=${text}`,'_blank')}
+function recoverViaEmail(){const email="supporto@pmu-galleon.it";const subject=encodeURIComponent("Recupero Password / Assistenza Tombola");const body=encodeURIComponent("Salve, richiedo assistenza o il recupero delle credenziali per la Tombola PMU & The Galleon. ");window.location.href=`mailto:${email}?subject=${subject}&body=${body}`}
 
 function toggleAudio(){const bgAudio=document.getElementById('audio-bg');const winAudio=document.getElementById('audio-win');const btn=document.getElementById('btn-audio');if(!isMusicPlaying){winAudio.pause();bgAudio.volume=.35;let playPromise=bgAudio.play();if(playPromise!==undefined){playPromise.then(()=>{isMusicPlaying=true;btn.innerText="🔊 Musica: ON";btn.style.background="var(--gold)";btn.style.color="#000"}).catch(e=>{alert("Fai un click sulla pagina prima di attivare l'audio.")})}}else{bgAudio.pause();isMusicPlaying=false;btn.innerText="🔇 Musica: OFF";btn.style.background="#222e42";btn.style.color="var(--gold-light)"}}
 function playWinMusic(){const bgAudio=document.getElementById('audio-bg');const winAudio=document.getElementById('audio-win');if(bgAudio)bgAudio.pause();if(winAudio){winAudio.currentTime=0;winAudio.volume=1;winAudio.play().catch(e=>console.log("Audio vincita avviato"))}}
@@ -476,10 +480,48 @@ function renderIntroPrizes(){
   });
   container.innerHTML=html;
 }
-function checkRegiaAuth(){const pass=document.getElementById('regia-pass').value;if(pass==="27"){regiaAuth=true;document.getElementById('regia-login').style.display='none';document.getElementById('regia-content').style.display='block';renderRegiaCardsList(allGlobalCardsCache);startPolliHealth()}else alert("Password non corretta!")}
-function saveOrganizersConfig(){const brand=document.getElementById('cfg-brand').value;const banner=document.getElementById('cfg-banner').value;db.ref('config').update({brand,banner});alert("Configurazione salvata!")}
-function savePrizesConfig(){prizesConfig.AMBO=document.getElementById('prize-ambo').value;prizesConfig.TERNO=document.getElementById('prize-terno').value;prizesConfig.QUATERNA=document.getElementById('prize-quaterna').value;prizesConfig.CINQUINA=document.getElementById('prize-cinquina').value;prizesConfig.TOMBOLA=document.getElementById('prize-tombola').value;prizesConfig.TOMBOLINO=document.getElementById('prize-tombolino').value;db.ref('prizesConfig').set(prizesConfig);updateStageVisuals();alert("Premi salvati!")}
-function drawNumber(){if(currentStageIndex>=PRIZE_STAGES.length){alert("La partita è già conclusa per tutti i premi!");return}let available=[];for(let i=1;i<=90;i++){if(!drawnNumbers.includes(i))available.push(i)}if(available.length===0){alert("Tutti i numeri sono stati estratti!");return}let drawn=available[Math.floor(Math.random()*available.length)];drawnNumbers.push(drawn);db.ref('gameState').set({drawnNumbers:drawnNumbers,currentStageIndex:currentStageIndex,lastDrawn:drawn,timestamp:Date.now()}).then(()=>{checkAutomaticWins()})}
+async function checkRegiaAuth(){
+  const email=(document.getElementById('regia-email').value||'').trim();const pass=document.getElementById('regia-pass').value||'';
+  if(!email||!pass){alert('Inserisci email e password della regia.');return}
+  const btn=document.getElementById('regia-login-btn');if(btn){btn.disabled=true;btn.innerText='⏳ Accesso...'}
+  try{await auth.signInWithEmailAndPassword(email,pass)}catch(e){alert('Accesso non riuscito: email o password non corrette.')}
+  if(btn){btn.disabled=false;btn.innerText='Accedi'}
+}
+function regiaLogout(){if(confirm('Uscire dalla regia su questo dispositivo?')){auth.signOut()}}
+async function applyRegiaState(user){
+  let isAdmin=false;
+  if(user&&!user.isAnonymous){try{isAdmin=(await db.ref('admins/'+user.uid).once('value')).val()===true}catch(e){isAdmin=false}
+    if(!isAdmin){alert('Questo account non è abilitato come regia.');auth.signOut();return}}
+  regiaAuth=isAdmin;
+  document.getElementById('regia-login').style.display=isAdmin?'none':'block';
+  document.getElementById('regia-content').style.display=isAdmin?'block':'none';
+  if(isAdmin){startRegiaCardsListener();startPolliHealth()}else{stopRegiaCardsListener()}
+}
+let regiaCardsRef=null;
+function startRegiaCardsListener(){if(regiaCardsRef)return;regiaCardsRef=db.ref(R('cards'));regiaCardsRef.on('value',snap=>{allGlobalCardsCache=snap.val();renderRegiaCardsList(allGlobalCardsCache)})}
+function stopRegiaCardsListener(){if(regiaCardsRef){regiaCardsRef.off();regiaCardsRef=null}}
+function saveOrganizersConfig(){const brand=document.getElementById('cfg-brand').value;const banner=document.getElementById('cfg-banner').value;db.ref(R('config')).update({brand,banner});alert("Configurazione salvata!")}
+function savePrizesConfig(){prizesConfig.AMBO=document.getElementById('prize-ambo').value;prizesConfig.TERNO=document.getElementById('prize-terno').value;prizesConfig.QUATERNA=document.getElementById('prize-quaterna').value;prizesConfig.CINQUINA=document.getElementById('prize-cinquina').value;prizesConfig.TOMBOLA=document.getElementById('prize-tombola').value;prizesConfig.TOMBOLINO=document.getElementById('prize-tombolino').value;db.ref(R('prizesConfig')).set(prizesConfig);updateStageVisuals();alert("Premi salvati!")}
+let drawLock=false;
+function drawNumber(){
+  if(!regiaAuth){alert('Solo la regia può estrarre.');return}
+  if(drawLock)return;
+  if(activeWinnerObj){alert('C\'è una vincita da convalidare: premi prima "Convalida Vincita".');return}
+  if(currentStageIndex>=PRIZE_STAGES.length){alert("La partita è già conclusa per tutti i premi!");return}
+  drawLock=true;setTimeout(()=>{drawLock=false},3500);
+  let drawn=null;
+  db.ref(R('gameState')).transaction(st=>{
+    st=st||{};const dn=Array.isArray(st.drawnNumbers)?st.drawnNumbers.slice():Object.values(st.drawnNumbers||{});
+    const available=[];for(let i=1;i<=90;i++){if(!dn.includes(i))available.push(i)}
+    if(available.length===0){drawn=null;return}
+    drawn=available[Math.floor(Math.random()*available.length)];dn.push(drawn);
+    return {drawnNumbers:dn,currentStageIndex:st.currentStageIndex||0,lastDrawn:drawn,timestamp:Date.now()};
+  },(err,committed,snap)=>{
+    if(err){drawLock=false;alert('Estrazione non riuscita, riprova.');return}
+    if(!committed){drawLock=false;alert("Tutti i numeri sono stati estratti!");return}
+    const st=snap.val()||{};drawnNumbers=st.drawnNumbers||[];checkAutomaticWins();
+  },false);
+}
 function showExtractionAnimation(num){const overlay=document.getElementById('extraction-overlay');const ball=document.getElementById('overlay-ball');const smorfiaText=document.getElementById('overlay-smorfia');ball.innerText=num;smorfiaText.innerText=num+" - "+(smorfia[num]||"Numero fortunato");overlay.style.display='flex';setTimeout(()=>{overlay.style.display='none'},3200)}
 
 function addPlayerCard(){
@@ -489,68 +531,70 @@ function addPlayerCard(){
   const playMode=document.getElementById('play-mode').value;
   const btn=document.getElementById('generate-card-btn');
   const originalText=btn.innerText; btn.disabled=true; btn.innerText="⏳ Genero cartella...";
-  const cardGrid=generateTombolaClassicGrid(); const cardRef=db.ref('cards').push();
-  const cardData={name:nameInput,photo:currentPlayerPhoto,mode:playMode,grid:cardGrid,marked:{},approved:false,createdAt:Date.now()};
+  const cardGrid=generateTombolaClassicGrid(); const cardRef=db.ref(R('cards')).push();
+  if(!auth.currentUser){alert('Connessione in corso, riprova tra qualche secondo.');btn.disabled=false;btn.innerText=originalText;return}
+  const cardData={name:nameInput.slice(0,60),photo:currentPlayerPhoto,mode:playMode,grid:cardGrid,approved:false,owner:auth.currentUser.uid,createdAt:Date.now()};
   cardRef.set(cardData).then(()=>{
     btn.disabled=false; btn.innerText=originalText;
-    localMyCardsKeys.push(cardRef.key); localStorage.setItem('my_tombola_cards',JSON.stringify(localMyCardsKeys));
+    localMyCardsKeys.push(cardRef.key); localStorage.setItem('my_tombola_cards',JSON.stringify(localMyCardsKeys)); watchMyCard(cardRef.key);
     document.getElementById('player-form-container').style.display='none'; document.getElementById('add-more-container').style.display='block'; document.getElementById('player-name').value=''; renderMyCards();
   }).catch(()=>{btn.disabled=false; btn.innerText=originalText; alert("Riprova, errore temporaneo.");});
 }
 
-function toggleCardMode(cardKey,currentMode){const isGameStarted=drawnNumbers.length>0;const newMode=currentMode==='auto'?'manual':'auto';const labelNewMode=newMode==='auto'?'AUTOMATICA (segna il sistema)':'MANUALE (segni tu le caselle)';let confirmMsg=`Vuoi cambiare la marcatura della cartella in modalità ${labelNewMode}?`;if(isGameStarted)confirmMsg=`ATTENZIONE: La partita è già iniziata!\nSei sicuro di voler cambiare la marcatura in: ${labelNewMode}?`;if(confirm(confirmMsg)){db.ref(`cards/${cardKey}/mode`).set(newMode).then(()=>{renderMyCards();if(activeFullscreenKey===cardKey)openFullscreenCard(cardKey)})}}
-function approveCard(cardKey){db.ref(`cards/${cardKey}/approved`).set(true)}
-function rejectCard(cardKey){if(confirm("Sei sicuro di voler rifiutare ed eliminare questa cartella?")){db.ref(`cards/${cardKey}`).remove()}}
+function toggleCardMode(cardKey,currentMode){const isGameStarted=drawnNumbers.length>0;const newMode=currentMode==='auto'?'manual':'auto';const labelNewMode=newMode==='auto'?'AUTOMATICA (segna il sistema)':'MANUALE (segni tu le caselle)';let confirmMsg=`Vuoi cambiare la marcatura della cartella in modalità ${labelNewMode}?`;if(isGameStarted)confirmMsg=`ATTENZIONE: La partita è già iniziata!\nSei sicuro di voler cambiare la marcatura in: ${labelNewMode}?`;if(confirm(confirmMsg)){db.ref(R(`cards/${cardKey}/mode`)).set(newMode).catch(()=>alert('Modifica non riuscita, riprova.'))}}
+function approveCard(cardKey){db.ref(R(`cards/${cardKey}/approved`)).set(true)}
+function rejectCard(cardKey){if(confirm("Sei sicuro di voler rifiutare ed eliminare questa cartella?")){db.ref(R(`cards/${cardKey}`)).remove()}}
 function renderRegiaCardsList(cardsObj){
   const listEl=document.getElementById('regia-cards-list');const countEl=document.getElementById('participants-count');const count=cardsObj?Object.keys(cardsObj).length:0;
   if(countEl)countEl.innerText=`(Totale: ${count})`; if(!listEl||!regiaAuth)return;
   if(!cardsObj||count===0){listEl.innerHTML='<i>Nessun partecipante registrato.</i>';return}
   let listHtml=''; Object.keys(cardsObj).forEach(k=>{
     let c=cardsObj[k]; let isApproved=c.approved===true;
-    listHtml+=`<div class="approval-card-item ${isApproved?'':'pending'}"><div style="display:flex;align-items:center;gap:12px;"><img src="${c.photo}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);" onerror="handlePhotoError(this)" /><div><div style="font-size:1rem;font-weight:bold;color:#fff;">${c.name}</div><div style="font-size:.8rem;color:var(--gold-light);">Modalità: ${c.mode==='auto'?'🤖 Auto':'✍️ Manuale'}</div><div style="font-size:.75rem;color:${isApproved?'#2ecc71':'#f39c12'};font-weight:bold;margin-top:2px;">${isApproved?'✓ Cartella Approvata':'⏳ In attesa di verifica'}</div></div></div><div style="display:flex;flex-direction:column;gap:4px;">${!isApproved?`<button class="btn btn-sm btn-success" style="padding:6px 12px;font-size:.85rem;" onclick="approveCard('${k}')">✓ Approva</button><button class="btn btn-sm btn-danger" style="padding:4px 8px;font-size:.75rem;" onclick="rejectCard('${k}')">✕ Rifiuta</button>`:`<button class="btn btn-sm btn-danger" style="padding:4px 8px;font-size:.75rem;" onclick="rejectCard('${k}')">Elimina</button>`}</div></div>`;
+    listHtml+=`<div class="approval-card-item ${isApproved?'':'pending'}"><div style="display:flex;align-items:center;gap:12px;"><img src="${esc(c.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);" onerror="handlePhotoError(this)" /><div><div style="font-size:1rem;font-weight:bold;color:#fff;">${esc(c.name)}</div><div style="font-size:.8rem;color:var(--gold-light);">Modalità: ${c.mode==='auto'?'🤖 Auto':'✍️ Manuale'}</div><div style="font-size:.75rem;color:${isApproved?'#2ecc71':'#f39c12'};font-weight:bold;margin-top:2px;">${isApproved?'✓ Cartella Approvata':'⏳ In attesa di verifica'}</div></div></div><div style="display:flex;flex-direction:column;gap:4px;">${!isApproved?`<button class="btn btn-sm btn-success" style="padding:6px 12px;font-size:.85rem;" onclick="approveCard('${k}')">✓ Approva</button><button class="btn btn-sm btn-danger" style="padding:4px 8px;font-size:.75rem;" onclick="rejectCard('${k}')">✕ Rifiuta</button>`:`<button class="btn btn-sm btn-danger" style="padding:4px 8px;font-size:.75rem;" onclick="rejectCard('${k}')">Elimina</button>`}</div></div>`;
   }); listEl.innerHTML=listHtml;
 }
 function renderMyCards(){
-  const container=document.getElementById('player-cards-list');if(!container)return;container.innerHTML='';
+  const container=document.getElementById('player-cards-list');if(!container)return;
   if(localMyCardsKeys.length===0){container.innerHTML='<div style="text-align:center;color:#777;padding:20px;">Non hai ancora generato alcuna cartella.</div>';return}
-  const currentStageName=PRIZE_STAGES[currentStageIndex]||'GIOCO';const currentPrizeDesc=prizesConfig[currentStageName]||'';
+  const currentStageName=PRIZE_STAGES[currentStageIndex]||'GIOCO';const currentPrizeDesc=prizesConfig[currentStageName]||'';let out='';
   localMyCardsKeys.forEach(key=>{
-    db.ref('cards/'+key).once('value',snapshot=>{
-      const card=snapshot.val();if(!card)return;
+    {
+      const card=myCardsCache[key];if(!card||!card.grid)return;
       let isApproved=card.approved===true;let pendingClass=isApproved?'':' pending';let modeLabel=card.mode==='auto'?'🤖 Auto':'✍️ Manuale';
       let html=`<div class="card-digital${pendingClass}">`;
       if(!isApproved)html+=`<div class="pending-badge-banner">⏳ IN ATTESA DI APPROVAZIONE DALLA REGIA</div>`;
       if(card.caricatureUrl)html+=`<div style="text-align:center;background:rgba(46,204,113,.12);border:2px solid #2ecc71;border-radius:12px;padding:10px;margin-bottom:10px"><div style="color:#2ecc71;font-weight:900;margin-bottom:6px">🏆 Hai vinto! Ecco la tua caricatura</div><img src="${card.caricatureUrl}" style="width:200px;max-width:80%;border-radius:12px;border:3px solid #fff;box-shadow:0 0 0 3px var(--gold)"><div>${caricatureButtons(card.caricatureUrl,card.name)}</div><div style="font-size:.75rem;color:#aaa">Salvala sul telefono: resta disponibile per 30 giorni.</div></div>`;
-      html+=`<div class="card-stage-banner">🎯 In gioco per: ${currentStageName} — ${currentPrizeDesc}</div><div class="card-header-info"><div><strong>${card.name}</strong> <button class="mode-switch-btn" onclick="toggleCardMode('${key}','${card.mode}')" title="Clicca per cambiare modalità">${modeLabel} ⚙️</button></div>${isApproved?`<button class="btn btn-sm" style="background:#38bdf8;color:#000;padding:4px 8px;font-size:.75rem;" onclick="openFullscreenCard('${key}')">🔍 Schermo Intero</button>`:''}</div>`;
+      html+=`<div class="card-stage-banner">🎯 In gioco per: ${currentStageName} — ${currentPrizeDesc}</div><div class="card-header-info"><div><strong>${esc(card.name)}</strong> <button class="mode-switch-btn" onclick="toggleCardMode('${key}','${card.mode}')" title="Clicca per cambiare modalità">${modeLabel} ⚙️</button></div>${isApproved?`<button class="btn btn-sm" style="background:#38bdf8;color:#000;padding:4px 8px;font-size:.75rem;" onclick="openFullscreenCard('${key}')">🔍 Schermo Intero</button>`:''}</div>`;
       if(card.mode==='manual')html+=`<div class="manual-hint-banner">💡 Modalità Manuale: i numeri non ancora usciti non si possono cliccare.</div>`;
       html+=`<div class="tombola-classic-grid">`;
       for(let i=0;i<27;i++){let val=card.grid[i];let isMarked=(card.mode==='auto'&&drawnNumbers.includes(val))||(card.marked&&card.marked[i]);if(val===0){html+=`<div class="tombola-cell empty"></div>`}else{let markedClass=isMarked?' marked':'';let clickAttr=(isApproved&&card.mode==='manual')?`onclick="toggleManualMark('${key}',${i},${val})"`:'';html+=`<div class="tombola-cell${markedClass}" ${clickAttr}>${val}</div>`}}
-      html+=`</div></div>`;container.innerHTML+=html;
-    });
+      html+=`</div></div>`;out+=html;
+    }
   });
+  container.innerHTML=out||'<div style="text-align:center;color:#777;padding:20px;">⏳ Carico le tue cartelle...</div>';
 }
-function toggleManualMark(cardKey,cellIndex,numVal){if(!drawnNumbers.includes(numVal)){alert("⚠️ Il numero "+numVal+" non è ancora uscito! Puoi cliccare solo i numeri estratti dalla regia.");return}db.ref(`cards/${cardKey}/marked/${cellIndex}`).once('value',snapshot=>{let currentStatus=snapshot.val();db.ref(`cards/${cardKey}/marked/${cellIndex}`).set(!currentStatus).then(()=>{renderMyCards();if(activeFullscreenKey===cardKey)openFullscreenCard(cardKey)})})}
+function toggleManualMark(cardKey,cellIndex,numVal){if(!drawnNumbers.includes(numVal)){alert("⚠️ Il numero "+numVal+" non è ancora uscito! Puoi cliccare solo i numeri estratti dalla regia.");return}const c=myCardsCache[cardKey];const cur=!!(c&&c.marked&&c.marked[cellIndex]);db.ref(R(`cards/${cardKey}/marked/${cellIndex}`)).set(!cur).catch(()=>alert('Non riesco a segnare la casella, riprova.'))}
 function openFullscreenCard(cardKey){
   activeFullscreenKey=cardKey;
-  db.ref('cards/'+cardKey).once('value',snapshot=>{
-    const card=snapshot.val();if(!card||!card.approved)return;
+  {
+    const card=myCardsCache[cardKey];if(!card||!card.approved||!card.grid)return;
     let modeLabel=card.mode==='auto'?'🤖 Auto':'✍️ Manuale';const currentStageName=PRIZE_STAGES[currentStageIndex]||'GIOCO';const currentPrizeDesc=prizesConfig[currentStageName]||'';
-    document.getElementById('fs-card-title').innerHTML=`Cartella di ${card.name} <button class="mode-switch-btn" onclick="toggleCardMode('${cardKey}','${card.mode}')">${modeLabel} ⚙️</button>`;
+    document.getElementById('fs-card-title').innerHTML=`Cartella di ${esc(card.name)} <button class="mode-switch-btn" onclick="toggleCardMode('${cardKey}','${card.mode}')">${modeLabel} ⚙️</button>`;
     const container=document.getElementById('fs-card-grid-container');
     let html=`<div class="card-stage-banner">🎯 In gioco per: ${currentStageName} — ${currentPrizeDesc}</div>`;
     if(card.mode==='manual')html+=`<div class="manual-hint-banner">💡 Modalità Manuale: i numeri non ancora usciti non si possono cliccare.</div>`;
     html+=`<div class="tombola-classic-grid">`;
     for(let i=0;i<27;i++){let val=card.grid[i];let isMarked=(card.mode==='auto'&&drawnNumbers.includes(val))||(card.marked&&card.marked[i]);if(val===0){html+=`<div class="tombola-cell empty"></div>`}else{let markedClass=isMarked?' marked':'';let clickAttr=(card.approved&&card.mode==='manual')?`onclick="toggleManualMark('${cardKey}',${i},${val})"` :'';html+=`<div class="tombola-cell${markedClass}" ${clickAttr}>${val}</div>`}}
     html+=`</div>`;container.innerHTML=html;document.getElementById('fullscreen-card-overlay').style.display='flex';
-  });
+  }
 }
 function closeFullscreenCard(){activeFullscreenKey=null;document.getElementById('fullscreen-card-overlay').style.display='none';renderMyCards()}
 function checkAutomaticWins(){
-  db.ref('cards').once('value',snapshot=>{
+  db.ref(R('cards')).once('value',snapshot=>{
     const cardsObj=snapshot.val();if(!cardsObj)return;
-    let foundWinner=null;let currentStage=PRIZE_STAGES[currentStageIndex];
+    let foundWinner=null;let currentStage=PRIZE_STAGES[currentStageIndex];const others=[];const tombolaCards=(Array.isArray(confirmedWinnersObjects)?confirmedWinnersObjects:Object.values(confirmedWinnersObjects||{})).filter(w=>w&&w.stage==='TOMBOLA').map(w=>w.cardId);
     Object.keys(cardsObj).forEach(cardId=>{
-      let card=cardsObj[cardId];if(!card.approved)return;
+      let card=cardsObj[cardId];if(!card||!card.approved||!card.grid)return;if(currentStage==='TOMBOLINO'&&tombolaCards.includes(cardId))return;
       let rowCounts=[0,0,0];let totalMatches=0;
       for(let r=0;r<3;r++){for(let c=0;c<9;c++){let idx=r*9+c;let val=card.grid[idx];if(val!==0&&drawnNumbers.includes(val)){rowCounts[r]++;totalMatches++}}}
       let maxInSingleRow=Math.max(...rowCounts);let hasWon=false;
@@ -562,37 +606,43 @@ function checkAutomaticWins(){
       if(currentStage==='TOMBOLINO'&&totalMatches>=15)hasWon=true;
       if(hasWon&&!foundWinner){
         foundWinner={cardId,name:card.name,photo:card.photo,stage:currentStage};
-      }
+      }else if(hasWon){others.push(String(card.name||'').slice(0,60))}
     });
-    if(foundWinner&&!sameWinner(activeWinnerObj,foundWinner)){db.ref('currentWinner').set(foundWinner)}
+    if(foundWinner&&others.length)foundWinner.others=others.slice(0,20);
+    if(foundWinner&&!sameWinner(activeWinnerObj,foundWinner)){db.ref(R('currentWinner')).set(foundWinner)}
   });
 }
 function confirmAndCloseWinnerModal(){
   stopAllAudioCompletely();
-  if(activeWinnerObj){confirmedWinnersObjects.push(activeWinnerObj);db.ref('allWinnersList').set(confirmedWinnersObjects)}
-  db.ref('currentWinner').remove().then(()=>{
-    currentStageIndex++;db.ref('gameState/currentStageIndex').set(currentStageIndex);
+  if(activeWinnerObj){confirmedWinnersObjects.push(activeWinnerObj);db.ref(R('allWinnersList')).set(confirmedWinnersObjects)}
+  db.ref(R('currentWinner')).remove().then(()=>{
+    currentStageIndex++;db.ref(R('gameState/currentStageIndex')).set(currentStageIndex);
     document.getElementById('winner-modal').style.display='none';document.getElementById('regia-win-alert').style.display='none';resumeBgMusic();
-    if(currentStageIndex>=PRIZE_STAGES.length){db.ref('gameOver').set(true)}
+    if(currentStageIndex>=PRIZE_STAGES.length){db.ref(R('gameOver')).set(true)}
   });
 }
 function resetGame(){
   if(confirm("Sei sicuro di voler azzerare la partita e iniziare da capo? Verranno cancellate anche tutte le cartelle!")){
     stopAllAudioCompletely();
     // Non azzeriamo più prizesConfig su Firebase per fare in modo che rimangano salvati gli ultimi premi inseriti
-    db.ref('gameState').set({currentStageIndex:0,drawnNumbers:[],lastDrawn:0});
-    db.ref('currentWinner').remove();
-    db.ref('allWinnersList').remove();
-    db.ref('gameOver').remove();
-    db.ref('cards').remove(); // 👈 QUESTA È LA RIGA AGGIUNTA PER CANCELLARE TUTTE LE SCHEDE/CARTELLE
+    db.ref(R('gameState')).set({currentStageIndex:0,drawnNumbers:[],lastDrawn:0});
+    db.ref(R('currentWinner')).remove();
+    db.ref(R('allWinnersList')).remove();
+    db.ref(R('gameOver')).remove();
+    db.ref(R('cards')).remove(); // 👈 QUESTA È LA RIGA AGGIUNTA PER CANCELLARE TUTTE LE SCHEDE/CARTELLE
     setTimeout(()=>{ location.reload(); }, 500);
   }
 }
-db.ref('gameState').on('value',snapshot=>{const state=snapshot.val()||{};drawnNumbers=state.drawnNumbers||[];currentStageIndex=state.currentStageIndex||0;updateStageVisuals();for(let i=1;i<=90;i++){const ballEl=document.getElementById(`cell-${i}`);if(ballEl){if(drawnNumbers.includes(i))ballEl.classList.add('drawn');else ballEl.classList.remove('drawn')}}const lastValBadge=document.getElementById('banner-last-drawn-val');if(lastValBadge)lastValBadge.innerText=state.lastDrawn?state.lastDrawn:"--";if(state.lastDrawn)showExtractionAnimation(state.lastDrawn);renderMyCards();if(activeFullscreenKey)openFullscreenCard(activeFullscreenKey)});
-db.ref('cards').on('value',snap=>{allGlobalCardsCache=snap.val();renderRegiaCardsList(allGlobalCardsCache);renderMyCards();if(activeFullscreenKey)openFullscreenCard(activeFullscreenKey)});
-db.ref('allWinnersList').on('value',snapshot=>{const list=snapshot.val();confirmedWinnersObjects=list||[];renderSouvenirList()});
+let lastAnimatedNumber=null;
+const myCardsCache={};const myCardRefs={};
+function watchMyCard(key){if(myCardRefs[key])return;const ref=db.ref(R('cards/'+key));myCardRefs[key]=ref;ref.on('value',snap=>{const v=snap.val();if(v)myCardsCache[key]=v;else{delete myCardsCache[key];ref.off();delete myCardRefs[key];localMyCardsKeys=localMyCardsKeys.filter(k=>k!==key);try{localStorage.setItem('my_tombola_cards',JSON.stringify(localMyCardsKeys))}catch(e){}}renderMyCards();if(activeFullscreenKey===key)openFullscreenCard(key)},()=>{})}
+function startListeners(){
+if(listenersStarted)return;listenersStarted=true;
+localMyCardsKeys.forEach(watchMyCard);
+db.ref(R('gameState')).on('value',snapshot=>{const state=snapshot.val()||{};drawnNumbers=state.drawnNumbers||[];currentStageIndex=state.currentStageIndex||0;updateStageVisuals();for(let i=1;i<=90;i++){const ballEl=document.getElementById(`cell-${i}`);if(ballEl){if(drawnNumbers.includes(i))ballEl.classList.add('drawn');else ballEl.classList.remove('drawn')}}const lastValBadge=document.getElementById('banner-last-drawn-val');if(lastValBadge)lastValBadge.innerText=state.lastDrawn?state.lastDrawn:"--";if(state.lastDrawn&&lastAnimatedNumber!==null&&state.lastDrawn!==lastAnimatedNumber)showExtractionAnimation(state.lastDrawn);lastAnimatedNumber=state.lastDrawn||0;renderMyCards();if(activeFullscreenKey)openFullscreenCard(activeFullscreenKey)});
+db.ref(R('allWinnersList')).on('value',snapshot=>{const list=snapshot.val();confirmedWinnersObjects=list||[];renderSouvenirList()});
 let renderedWinnerKey=null;
-db.ref('currentWinner').on('value',snapshot=>{
+db.ref(R('currentWinner')).on('value',snapshot=>{
   const winner=snapshot.val();activeWinnerObj=winner;
   const modal=document.getElementById('winner-modal');const regiaAlert=document.getElementById('regia-win-alert');
   if(winner){
@@ -600,10 +650,10 @@ db.ref('currentWinner').on('value',snapshot=>{
     if(wkey!==renderedWinnerKey){
       renderedWinnerKey=wkey;playWinMusic();const container=document.getElementById('winners-container');
       container.innerHTML=`
-      <div class="selfie-slide-box" id="box-selfie"><div class="nfl-badge-label">FOTO VINCITORE</div><img src="${winner.photo}" class="nfl-photo" alt="Foto Vincitore" onerror="handlePhotoError(this)"><div class="winner-info-overlay"><div class="winner-name-text">${winner.name}</div><div class="winner-prize-text">${winner.stage}: ${prizesConfig[winner.stage]}</div></div></div>
-      <div class="cartoon-slide-box" id="box-cartoon"><div class="nfl-badge-label">🎨 LA SUA CARICATURA</div><div class="caricature-drawing" id="caricature-drawing"><div class="pencil" id="caricature-emoji">🎨</div><div id="caricature-msg" class="caricature-msg">Stiamo creando<br>la tua caricatura…</div><div class="cbar"><div id="caricature-bar"></div></div></div><img id="winner-caricature-img" class="nfl-photo-cartoon" alt="Caricatura" style="display:none"><div class="winner-info-overlay"><div class="winner-name-text">${winner.name}</div><div class="winner-prize-text">🏆 Campione di ${winner.stage}!</div></div></div>`;
+      <div class="selfie-slide-box" id="box-selfie"><div class="nfl-badge-label">FOTO VINCITORE</div><img src="${esc(winner.photo)}" class="nfl-photo" alt="Foto Vincitore" onerror="handlePhotoError(this)"><div class="winner-info-overlay"><div class="winner-name-text">${esc(winner.name)}</div><div class="winner-prize-text">${winner.stage}: ${esc(prizesConfig[winner.stage])}</div>${winner.others&&winner.others.length?`<div class="winner-prize-text" style="font-size:.8em;opacity:.9">A pari merito anche: ${esc(winner.others.join(', '))}</div>`:''}</div></div>
+      <div class="cartoon-slide-box" id="box-cartoon"><div class="nfl-badge-label">🎨 LA SUA CARICATURA</div><div class="caricature-drawing" id="caricature-drawing"><div class="pencil" id="caricature-emoji">🎨</div><div id="caricature-msg" class="caricature-msg">Stiamo creando<br>la tua caricatura…</div><div class="cbar"><div id="caricature-bar"></div></div></div><img id="winner-caricature-img" class="nfl-photo-cartoon" alt="Caricatura" style="display:none"><div class="winner-info-overlay"><div class="winner-name-text">${esc(winner.name)}</div><div class="winner-prize-text">🏆 Campione di ${winner.stage}!</div></div></div>`;
       modal.style.display='flex';
-      if(regiaAuth){regiaAlert.style.display='block';document.getElementById('regia-win-alert-text').innerText=`${winner.name} ha fatto ${winner.stage} (${prizesConfig[winner.stage]})!`}
+      if(regiaAuth){regiaAlert.style.display='block';document.getElementById('regia-win-alert-text').innerText=`${winner.name} ha fatto ${winner.stage} (${prizesConfig[winner.stage]})!`+(winner.others&&winner.others.length?`\n⚠️ PARI MERITO: hanno fatto ${winner.stage} anche ${winner.others.join(', ')}`:'')}
       setTimeout(()=>{const w=activeWinnerObj;if(!w||w.caricatureStatus==='failed')return;const selfieBox=document.getElementById('box-selfie');const cartoonBox=document.getElementById('box-cartoon');if(selfieBox)selfieBox.classList.add('slid-left');if(cartoonBox)cartoonBox.classList.add('visible')},500);
       celebrateConfetti();startCaricatureSuspense();
       // se nessuna Regia collegata inizia a disegnare entro 12 secondi, resta solo il selfie
@@ -613,18 +663,23 @@ db.ref('currentWinner').on('value',snapshot=>{
     maybeStartCaricature(winner);
   } else {renderedWinnerKey=null;clearTimeout(caricatureWaitTimer);stopCaricatureSuspense();const ms=document.getElementById('my-caricature-save');if(ms){ms.style.display='none';ms.innerHTML=''}modal.style.display='none';if(regiaAlert)regiaAlert.style.display='none';stopAllAudioCompletely()}
 });
-db.ref('gameOver').on('value',snapshot=>{
+db.ref(R('gameOver')).on('value',snapshot=>{
   const isOver=snapshot.val();const gameOverOverlay=document.getElementById('game-over-overlay');const nextGameOverlay=document.getElementById('next-game-overlay');
   if(isOver){
     playWinMusic();const finalContainer=document.getElementById('final-winners-container');
-    if(confirmedWinnersObjects&&confirmedWinnersObjects.length>0){let html='';confirmedWinnersObjects.forEach(w=>{html+=`<div class="final-winner-card"><img src="${w.photo}" class="final-winner-photo" alt="${w.name}" onerror="handlePhotoError(this)">${w.caricatureUrl?`<img class="final-winner-caricature" src="${w.caricatureUrl}" alt="Caricatura" onerror="this.remove()">`:''}<div class="final-winner-details"><div class="final-winner-name">${w.name}</div><div class="final-winner-stage">${w.stage} (${prizesConfig[w.stage]||''})</div></div></div>`});finalContainer.innerHTML=html;celebrateConfetti()}
+    if(confirmedWinnersObjects&&confirmedWinnersObjects.length>0){let html='';confirmedWinnersObjects.forEach(w=>{html+=`<div class="final-winner-card"><img src="${esc(w.photo)}" class="final-winner-photo" alt="${esc(w.name)}" onerror="handlePhotoError(this)">${w.caricatureUrl?`<img class="final-winner-caricature" src="${w.caricatureUrl}" alt="Caricatura" onerror="this.remove()">`:''}<div class="final-winner-details"><div class="final-winner-name">${esc(w.name)}</div><div class="final-winner-stage">${w.stage} (${prizesConfig[w.stage]||''})</div></div></div>`});finalContainer.innerHTML=html;celebrateConfetti()}
     else finalContainer.innerHTML=`<div style="font-size:1.4rem;color:var(--gold);font-weight:bold;">Tutti i premi sono stati assegnati con successo! 🏆</div>`;
     gameOverOverlay.style.display='flex';setTimeout(()=>{gameOverOverlay.style.display='none';nextGameOverlay.style.display='flex'},15000)
   } else {gameOverOverlay.style.display='none';nextGameOverlay.style.display='none'}
 });
-db.ref('config').on('value',snapshot=>{const cfg=snapshot.val();if(cfg&&cfg.caricatureTheme){caricatureTheme=cfg.caricatureTheme}renderThemeSelect();if(cfg){if(cfg.brand){document.getElementById('brand-header-title').innerText=cfg.brand;const cfgBrandInput=document.getElementById('cfg-brand');if(cfgBrandInput)cfgBrandInput.value=cfg.brand}if(cfg.banner){document.getElementById('banner-main-title').innerText=cfg.banner;const cfgBannerInput=document.getElementById('cfg-banner');if(cfgBannerInput)cfgBannerInput.value=cfg.banner}}});
-db.ref('prizesConfig').on('value',snapshot=>{const pCfg=snapshot.val();if(pCfg){prizesConfig=pCfg;['ambo','terno','quaterna','cinquina','tombola','tombolino'].forEach(key=>{const inputEl=document.getElementById('prize-'+key);if(inputEl&&pCfg[key.toUpperCase()])inputEl.value=pCfg[key.toUpperCase()]});updateStageVisuals()}});
+db.ref(R('config')).on('value',snapshot=>{const cfg=snapshot.val();if(cfg&&cfg.caricatureTheme){caricatureTheme=cfg.caricatureTheme}renderThemeSelect();if(cfg){if(cfg.brand){document.getElementById('brand-header-title').innerText=cfg.brand;const cfgBrandInput=document.getElementById('cfg-brand');if(cfgBrandInput)cfgBrandInput.value=cfg.brand}if(cfg.banner){document.getElementById('banner-main-title').innerText=cfg.banner;const cfgBannerInput=document.getElementById('cfg-banner');if(cfgBannerInput)cfgBannerInput.value=cfg.banner}}});
+db.ref(R('prizesConfig')).on('value',snapshot=>{const pCfg=snapshot.val();if(pCfg){prizesConfig=pCfg;['ambo','terno','quaterna','cinquina','tombola','tombolino'].forEach(key=>{const inputEl=document.getElementById('prize-'+key);if(inputEl&&pCfg[key.toUpperCase()])inputEl.value=pCfg[key.toUpperCase()]});updateStageVisuals()}});
+}
 window.onload=function(){
+  auth.onAuthStateChanged(async user=>{
+    if(!user){regiaAuth=false;applyRegiaState(null);auth.signInAnonymously().catch(()=>{setTimeout(()=>auth.signInAnonymously().catch(()=>alert('Connessione non riuscita: controlla internet e ricarica la pagina.')),3000)});return}
+    startListeners();await applyRegiaState(user);
+  });
   initPolliConnect();renderThemeSelect();
   const pp=document.getElementById('player-photo-preview');if(pp&&!pp.getAttribute('src'))pp.src=PLACEHOLDER_SELFIE;
   initBoard();updateStageVisuals();
