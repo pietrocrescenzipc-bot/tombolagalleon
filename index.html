@@ -592,24 +592,26 @@ function closeFullscreenCard(){activeFullscreenKey=null;document.getElementById(
 function checkAutomaticWins(){
   db.ref(R('cards')).once('value',snapshot=>{
     const cardsObj=snapshot.val();if(!cardsObj)return;
-    let foundWinner=null;let currentStage=PRIZE_STAGES[currentStageIndex];const others=[];const tombolaCards=(Array.isArray(confirmedWinnersObjects)?confirmedWinnersObjects:Object.values(confirmedWinnersObjects||{})).filter(w=>w&&w.stage==='TOMBOLA').map(w=>w.cardId);
+    const currentStage=PRIZE_STAGES[currentStageIndex];if(!currentStage)return;
+    const need={AMBO:2,TERNO:3,QUATERNA:4,CINQUINA:5}[currentStage];
+    const tombolaCards=(Array.isArray(confirmedWinnersObjects)?confirmedWinnersObjects:Object.values(confirmedWinnersObjects||{})).filter(w=>w&&w.stage==='TOMBOLA').map(w=>w.cardId);
+    const winners=[];
     Object.keys(cardsObj).forEach(cardId=>{
-      let card=cardsObj[cardId];if(!card||!card.approved||!card.grid)return;if(currentStage==='TOMBOLINO'&&tombolaCards.includes(cardId))return;
-      let rowCounts=[0,0,0];let totalMatches=0;
-      for(let r=0;r<3;r++){for(let c=0;c<9;c++){let idx=r*9+c;let val=card.grid[idx];if(val!==0&&drawnNumbers.includes(val)){rowCounts[r]++;totalMatches++}}}
-      let maxInSingleRow=Math.max(...rowCounts);let hasWon=false;
-      if(currentStage==='AMBO'&&maxInSingleRow>=2)hasWon=true;
-      if(currentStage==='TERNO'&&maxInSingleRow>=3)hasWon=true;
-      if(currentStage==='QUATERNA'&&maxInSingleRow>=4)hasWon=true;
-      if(currentStage==='CINQUINA'&&maxInSingleRow>=5)hasWon=true;
-      if(currentStage==='TOMBOLA'&&totalMatches>=15)hasWon=true;
-      if(currentStage==='TOMBOLINO'&&totalMatches>=15)hasWon=true;
-      if(hasWon&&!foundWinner){
-        foundWinner={cardId,name:card.name,photo:card.photo,stage:currentStage};
-      }else if(hasWon){others.push(String(card.name||'').slice(0,60))}
+      const card=cardsObj[cardId];if(!card||!card.approved||!card.grid)return;if(currentStage==='TOMBOLINO'&&tombolaCards.includes(cardId))return;
+      const rowCounts=[0,0,0],rowSums=[0,0,0];let totalMatches=0,totalSum=0;
+      for(let r=0;r<3;r++){for(let c=0;c<9;c++){const val=card.grid[r*9+c];if(val!==0&&drawnNumbers.includes(val)){rowCounts[r]++;rowSums[r]+=val;totalMatches++;totalSum+=val}}}
+      let score=-1;
+      if(need){for(let r=0;r<3;r++){if(rowCounts[r]>=need)score=Math.max(score,rowSums[r])}}
+      else if(totalMatches>=15)score=totalSum;
+      if(score>=0)winners.push({cardId,card,score});
     });
-    if(foundWinner&&others.length)foundWinner.others=others.slice(0,20);
-    if(foundWinner&&!sameWinner(activeWinnerObj,foundWinner)){db.ref(R('currentWinner')).set(foundWinner)}
+    if(!winners.length)return;
+    // Pari merito: vince la somma più alta dei numeri vincenti; a parità resta chi si è iscritto prima
+    winners.sort((a,b)=>b.score-a.score);
+    const w=winners[0];
+    const foundWinner={cardId:w.cardId,name:w.card.name,photo:w.card.photo,stage:currentStage,score:w.score};
+    if(winners.length>1)foundWinner.others=winners.slice(1,21).map(o=>({name:String(o.card.name||'').slice(0,60),score:o.score}));
+    if(!sameWinner(activeWinnerObj,foundWinner)){db.ref(R('currentWinner')).set(foundWinner)}
   });
 }
 function confirmAndCloseWinnerModal(){
@@ -650,10 +652,10 @@ db.ref(R('currentWinner')).on('value',snapshot=>{
     if(wkey!==renderedWinnerKey){
       renderedWinnerKey=wkey;playWinMusic();const container=document.getElementById('winners-container');
       container.innerHTML=`
-      <div class="selfie-slide-box" id="box-selfie"><div class="nfl-badge-label">FOTO VINCITORE</div><img src="${esc(winner.photo)}" class="nfl-photo" alt="Foto Vincitore" onerror="handlePhotoError(this)"><div class="winner-info-overlay"><div class="winner-name-text">${esc(winner.name)}</div><div class="winner-prize-text">${winner.stage}: ${esc(prizesConfig[winner.stage])}</div>${winner.others&&winner.others.length?`<div class="winner-prize-text" style="font-size:.8em;opacity:.9">A pari merito anche: ${esc(winner.others.join(', '))}</div>`:''}</div></div>
+      <div class="selfie-slide-box" id="box-selfie"><div class="nfl-badge-label">FOTO VINCITORE</div><img src="${esc(winner.photo)}" class="nfl-photo" alt="Foto Vincitore" onerror="handlePhotoError(this)"><div class="winner-info-overlay"><div class="winner-name-text">${esc(winner.name)}</div><div class="winner-prize-text">${winner.stage}: ${esc(prizesConfig[winner.stage])}</div>${winner.others&&winner.others.length?`<div class="winner-prize-text" style="font-size:.8em;opacity:.9">Pari merito con ${esc(winner.others.map(o=>o.name).join(', '))}: vince la somma più alta (${winner.score})</div>`:''}</div></div>
       <div class="cartoon-slide-box" id="box-cartoon"><div class="nfl-badge-label">🎨 LA SUA CARICATURA</div><div class="caricature-drawing" id="caricature-drawing"><div class="pencil" id="caricature-emoji">🎨</div><div id="caricature-msg" class="caricature-msg">Stiamo creando<br>la tua caricatura…</div><div class="cbar"><div id="caricature-bar"></div></div></div><img id="winner-caricature-img" class="nfl-photo-cartoon" alt="Caricatura" style="display:none"><div class="winner-info-overlay"><div class="winner-name-text">${esc(winner.name)}</div><div class="winner-prize-text">🏆 Campione di ${winner.stage}!</div></div></div>`;
       modal.style.display='flex';
-      if(regiaAuth){regiaAlert.style.display='block';document.getElementById('regia-win-alert-text').innerText=`${winner.name} ha fatto ${winner.stage} (${prizesConfig[winner.stage]})!`+(winner.others&&winner.others.length?`\n⚠️ PARI MERITO: hanno fatto ${winner.stage} anche ${winner.others.join(', ')}`:'')}
+      if(regiaAuth){regiaAlert.style.display='block';document.getElementById('regia-win-alert-text').innerText=`${winner.name} ha fatto ${winner.stage} (${prizesConfig[winner.stage]})!`+(winner.others&&winner.others.length?`\n⚖️ PARI MERITO: vince ${winner.name} con la somma più alta (${winner.score}). Battuti: ${winner.others.map(o=>o.name+' ('+o.score+')').join(', ')}`:'')}
       setTimeout(()=>{const w=activeWinnerObj;if(!w||w.caricatureStatus==='failed')return;const selfieBox=document.getElementById('box-selfie');const cartoonBox=document.getElementById('box-cartoon');if(selfieBox)selfieBox.classList.add('slid-left');if(cartoonBox)cartoonBox.classList.add('visible')},500);
       celebrateConfetti();startCaricatureSuspense();
       // se nessuna Regia collegata inizia a disegnare entro 12 secondi, resta solo il selfie
