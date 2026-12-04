@@ -463,7 +463,7 @@ function handlePhotoUpload(event){const file=event.target.files[0];if(file){cons
 let lastPlayer=null, whoChoice=null;
 function showPlayerForm(){document.getElementById('player-form-container').style.display='block';document.getElementById('add-more-container').style.display='none';
   const box=document.getElementById('who-choice'),btn=document.getElementById('generate-card-btn');
-  if(lastPlayer){whoChoice=null;box.style.display='block';['who-same','who-new'].forEach(id=>{const b=document.getElementById(id);b.style.background='#222e42';b.style.borderColor='#3a4b68';b.style.color='#fff'});btn.disabled=true;btn.style.opacity='.5';
+  if(lastPlayer){whoChoice=null;box.style.display='block';['who-same','who-new'].forEach(id=>{const b=document.getElementById(id);b.style.background='#222e42';b.style.borderColor='#3a4b68';b.style.color='#fff'});btn.disabled=true;btn.style.opacity='.5';document.getElementById('who-hint').innerHTML='Se il telefono passa a un\'altra persona, serve il suo selfie: così vincita e caricatura saranno sue.';
     currentPlayerPhoto='';document.getElementById('player-photo-preview').src=PLACEHOLDER_SELFIE;document.getElementById('player-name').value=''}
   else{box.style.display='none';btn.disabled=false;btn.style.opacity='1'}}
 function chooseWho(kind){whoChoice=kind;const btn=document.getElementById('generate-card-btn');btn.disabled=false;btn.style.opacity='1';
