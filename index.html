@@ -637,7 +637,9 @@ function resetGame(){
 }
 let lastAnimatedNumber=null;
 const myCardsCache={};const myCardRefs={};
-function watchMyCard(key){if(myCardRefs[key])return;const ref=db.ref(R('cards/'+key));myCardRefs[key]=ref;ref.on('value',snap=>{const v=snap.val();if(v)myCardsCache[key]=v;else{delete myCardsCache[key];ref.off();delete myCardRefs[key];localMyCardsKeys=localMyCardsKeys.filter(k=>k!==key);try{localStorage.setItem('my_tombola_cards',JSON.stringify(localMyCardsKeys))}catch(e){}}renderMyCards();if(activeFullscreenKey===key)openFullscreenCard(key)},()=>{})}
+function watchMyCard(key){if(myCardRefs[key])return;const ref=db.ref(R('cards/'+key));myCardRefs[key]=ref;ref.on('value',snap=>{const v=snap.val();if(v){myCardsCache[key]=v;renderMyCards();if(activeFullscreenKey===key)openFullscreenCard(key);return}
+  // cartella sparita: ricontrolla sul server dopo un attimo prima di toglierla (evita falsi allarmi)
+  setTimeout(()=>{ref.get().then(s2=>{if(s2.exists())return;delete myCardsCache[key];ref.off();delete myCardRefs[key];localMyCardsKeys=localMyCardsKeys.filter(k=>k!==key);try{localStorage.setItem('my_tombola_cards',JSON.stringify(localMyCardsKeys))}catch(e){}renderMyCards()}).catch(()=>{})},2000)},()=>{})}
 function startListeners(){
 if(listenersStarted)return;listenersStarted=true;
 localMyCardsKeys.forEach(watchMyCard);
