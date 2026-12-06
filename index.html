@@ -453,7 +453,8 @@ function recoverViaWhatsApp(){const phoneNumber="393391318613";const text=encode
 function recoverViaEmail(){const email="supporto@pmu-galleon.it";const subject=encodeURIComponent("Recupero Password / Assistenza Tombola");const body=encodeURIComponent("Salve, richiedo assistenza o il recupero delle credenziali per la Tombola PMU & The Galleon. ");window.location.href=`mailto:${email}?subject=${subject}&body=${body}`}
 
 function toggleAudio(){const bgAudio=document.getElementById('audio-bg');const winAudio=document.getElementById('audio-win');const btn=document.getElementById('btn-audio');if(!isMusicPlaying){winAudio.pause();bgAudio.volume=.35;let playPromise=bgAudio.play();if(playPromise!==undefined){playPromise.then(()=>{isMusicPlaying=true;btn.innerText="🔊 Musica: ON";btn.style.background="var(--gold)";btn.style.color="#000"}).catch(e=>{alert("Fai un click sulla pagina prima di attivare l'audio.")})}}else{bgAudio.pause();isMusicPlaying=false;btn.innerText="🔇 Musica: OFF";btn.style.background="#222e42";btn.style.color="var(--gold-light)"}}
-function playWinMusic(){const bgAudio=document.getElementById('audio-bg');const winAudio=document.getElementById('audio-win');if(bgAudio)bgAudio.pause();if(winAudio){winAudio.currentTime=0;winAudio.volume=1;winAudio.play().catch(e=>console.log("Audio vincita avviato"))}}
+function isBigScreen(){if(location.hash==='#giocatore'||document.body.classList.contains('is-player'))return false;const rg=document.getElementById('view-regia');return !(rg&&rg.classList.contains('active'))}
+function playWinMusic(){if(!isBigScreen())return;const bgAudio=document.getElementById('audio-bg');const winAudio=document.getElementById('audio-win');if(bgAudio)bgAudio.pause();if(winAudio){winAudio.currentTime=0;winAudio.volume=1;winAudio.play().catch(e=>console.log("Audio vincita avviato"))}}
 function stopAllAudioCompletely(){const bgAudio=document.getElementById('audio-bg');const winAudio=document.getElementById('audio-win');if(bgAudio){bgAudio.pause();bgAudio.currentTime=0}if(winAudio){winAudio.pause();winAudio.currentTime=0}}
 function resumeBgMusic(){stopAllAudioCompletely();const bgAudio=document.getElementById('audio-bg');if(bgAudio&&isMusicPlaying){bgAudio.volume=.35;bgAudio.play().catch(e=>console.log("Ripresa musica"))}}
 function handlePhotoError(img){img.onerror=null;img.src=PLACEHOLDER_SELFIE}
@@ -659,6 +660,7 @@ function confirmAndCloseWinnerModal(){
 function resetGame(){
   if(confirm("Sei sicuro di voler azzerare la partita e iniziare da capo? Verranno cancellate anche tutte le cartelle!")){
     stopAllAudioCompletely();
+    archiveGame().finally(()=>{
     // Non azzeriamo più prizesConfig su Firebase per fare in modo che rimangano salvati gli ultimi premi inseriti
     db.ref(R('gameState')).set({currentStageIndex:0,drawnNumbers:[],lastDrawn:0});
     db.ref(R('currentWinner')).remove();
@@ -666,8 +668,19 @@ function resetGame(){
     db.ref(R('gameOver')).remove();
     db.ref(R('cards')).remove(); // 👈 QUESTA È LA RIGA AGGIUNTA PER CANCELLARE TUTTE LE SCHEDE/CARTELLE
     setTimeout(()=>{ location.reload(); }, 500);
+    });
   }
 }
+// Salva un riassunto della partita (senza foto) in "storico", per poter controllare le serate.
+async function archiveGame(){try{
+  const [c,w,g]=await Promise.all([db.ref(R('cards')).get(),db.ref(R('allWinnersList')).get(),db.ref(R('gameState')).get()]);
+  const cards=c.val()||{};const perPhone={};let tot=0;
+  Object.keys(cards).forEach(k=>{tot++;const o=cards[k].owner||k.split('_')[0];if(!perPhone[o])perPhone[o]={n:0,names:[]};perPhone[o].n++;const nm=cards[k].name;if(nm&&!perPhone[o].names.includes(nm))perPhone[o].names.push(nm)});
+  const wl=w.val()||[];const winners=(Array.isArray(wl)?wl:Object.values(wl)).filter(Boolean).map(x=>({stage:x.stage||'',name:x.name||'',cardId:x.cardId||'',phone:(cards[x.cardId]&&cards[x.cardId].owner)||String(x.cardId||'').split('_')[0],cardsOfPhone:((perPhone[(cards[x.cardId]&&cards[x.cardId].owner)||'']||{}).n)||0}));
+  if(!tot&&!winners.length)return;
+  const st=g.val()||{};const dn=st.drawnNumbers?Object.values(st.drawnNumbers).length:0;
+  await db.ref(R('history')).push({at:Date.now(),cards:tot,phones:Object.keys(perPhone).length,drawn:dn,maxCardsOnePhone:Math.max(0,...Object.values(perPhone).map(p=>p.n)),winners,perPhone});
+}catch(e){console.log('archivio non salvato',e)}}
 let lastAnimatedNumber=null;
 const myCardsCache={};const myCardRefs={};
 function watchMyCard(key){if(myCardRefs[key])return;const ref=db.ref(R('cards/'+key));myCardRefs[key]=ref;ref.on('value',snap=>{const v=snap.val();if(v){myCardsCache[key]=v;renderMyCards();if(activeFullscreenKey===key)openFullscreenCard(key);return}
