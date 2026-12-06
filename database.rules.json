@@ -35,7 +35,7 @@
       ".write": "root.child('admins').child(auth.uid).val() === true",
       "$cardId": {
         ".read": "auth != null",
-        ".write": "root.child('admins').child(auth.uid).val() === true || (!data.exists() && newData.child('owner').val() === auth.uid && newData.child('approved').val() === false && !newData.child('caricatureUrl').exists() && !newData.child('marked').exists())",
+        ".write": "root.child('admins').child(auth.uid).val() === true || (!data.exists() && $cardId.beginsWith(auth.uid + '_') && $cardId.length === auth.uid.length + 2 && $cardId.matches(/_[1-5]$/) && newData.child('owner').val() === auth.uid && newData.child('approved').val() === false && !newData.child('caricatureUrl').exists() && !newData.child('marked').exists())",
         ".validate": "newData.hasChildren(['name','photo','grid','owner'])",
         "name": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
@@ -103,7 +103,7 @@
         ".write": "root.child('admins').child(auth.uid).val() === true",
         "$cardId": {
           ".read": "auth != null",
-          ".write": "root.child('admins').child(auth.uid).val() === true || (!data.exists() && newData.child('owner').val() === auth.uid && newData.child('approved').val() === false && !newData.child('caricatureUrl').exists() && !newData.child('marked').exists())",
+          ".write": "root.child('admins').child(auth.uid).val() === true || (!data.exists() && $cardId.beginsWith(auth.uid + '_') && $cardId.length === auth.uid.length + 2 && $cardId.matches(/_[1-5]$/) && newData.child('owner').val() === auth.uid && newData.child('approved').val() === false && !newData.child('caricatureUrl').exists() && !newData.child('marked').exists())",
           ".validate": "newData.hasChildren(['name','photo','grid','owner'])",
           "name": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
