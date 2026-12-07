@@ -1,7 +1,7 @@
 // Service worker "rete prima": mostra sempre l'ultima versione dell'app,
 // usa la copia salvata solo se manca internet. Cosi' tutti i telefoni restano allineati.
-const CACHE = 'tombola-pwa-v2';
-const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'tombola-pwa-v3';
+const ASSETS = ['./', './index.html', './classifica.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
