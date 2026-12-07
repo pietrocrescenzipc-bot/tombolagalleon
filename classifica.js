@@ -32,11 +32,11 @@ function render(){
   let html='',cur=0;
   top.forEach(r=>{if(r.left!==cur){cur=r.left;html+=`<div style="margin:10px 0 4px;font-weight:bold;color:${lab[cur][1]};">${lab[cur][0]}</div>`}
     // per ambo...cinquina mostro i numeri della riga migliore (solo se pochi), per la tombola quelli mancanti
-    const show=r.miss.length<=3?r.miss:[];
+    const show=r.miss.length<=4?r.miss:[];
     html+=`<div style="display:flex;align-items:center;gap:10px;background:#0b1322;border:1px solid ${r.left===1?'#e74c3c':'#3a4b68'};border-radius:10px;padding:8px;margin-bottom:6px;">
       <img src="${esc(r.photo)}" onerror="handlePhotoError(this)" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);">
       <div style="flex:1;min-width:0;"><div style="font-weight:bold;color:#fff;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.name)} ${r.mode==='manual'?'<span style="font-size:.75rem;color:#f39c12;">✍️ manuale</span>':''}</div>
-      ${show.length?`<div style="color:var(--gold-light);font-size:.9rem;">${NEED[st]?'Nella riga gli servono':'Gli mancano'}: <b style="font-size:1.1rem;color:#fff;">${show.join(' · ')}</b></div>`:''}</div></div>`});
+      ${show.length?`<div style="color:var(--gold-light);font-size:.9rem;">${NEED[st]?(r.left===1?'Gli basta uno tra':'Gliene servono '+r.left+' tra'):'Gli mancano'}: <b style="font-size:1.1rem;color:#fff;">${show.join(' · ')}</b></div>`:''}</div></div>`});
   const more=rows.filter(r=>r.left<=3).length-top.length;if(more>0)html+=`<div style="color:#aaa;font-size:.85rem;">…e altre ${more} cartelle</div>`;
   box.innerHTML=html;
 }
