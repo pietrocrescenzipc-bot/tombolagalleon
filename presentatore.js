@@ -120,6 +120,7 @@ async function wait(ms,id){const end=Date.now()+ms;while(Date.now()<end&&running
 
 async function presStart(){
   if(!regiaAuth){presMsg('Prima entra in regia.');return}
+  if(tombolaMode!=='virtuale'){presMsg('Scegli prima "Presentatore virtuale".');return}
   if(running)return;
   running=true;paused=false;loopId++;LS('pres_on','1');
   if(window.speechSynthesis)speechSynthesis.getVoices();
@@ -271,16 +272,30 @@ function presPauseToggle(){if(running)presPause(!paused);else db.ref(R('config/p
 window.presConnect=connectEleven;window.presForget=forgetEleven;window.presStart=presStart;window.presStop=presStop;
 window.presPauseToggle=presPauseToggle;window.presTest=testVoice;window.presPrepare=prepareNumbers;window.presSaveTexts=savePresTexts;
 
+let tombolaMode='live';
+function applyMode(m){tombolaMode=m==='virtuale'?'virtuale':'live';const v=tombolaMode==='virtuale';
+  const body=document.getElementById('pres-body'),note=document.getElementById('mode-live-note'),bl=document.getElementById('mode-live'),bv=document.getElementById('mode-virt');
+  if(body)body.style.display=v?'block':'none';if(note)note.style.display=v?'none':'block';
+  if(bl){bl.style.background=v?'#222e42':'var(--gold)';bl.style.color=v?'#aaa':'#000'}if(bv){bv.style.background=v?'var(--gold)':'#222e42';bv.style.color=v?'#000':'#aaa'}
+  if(!v&&running)presStop()}
+function setTombolaMode(m){if(m==='live'&&running&&!confirm('Il presentatore virtuale è acceso: lo spengo e passi alla tombola dal vivo?'))return;
+  db.ref(R('config/modalitaTombola')).set(m).catch(()=>alert('Solo la regia può cambiare modalità.'))}
+window.setTombolaMode=setTombolaMode;
+let resumeAsked=false;
+/* se il PC aveva il presentatore acceso e la pagina si è ricaricata: un clic per ripartire (serve per l'audio) */
+function maybeResume(){if(resumeAsked||running||tombolaMode!=='virtuale'||!LS('pres_on'))return;resumeAsked=true;
+  const c=()=>{document.removeEventListener('click',c);const w=()=>regiaAuth?presStart():setTimeout(w,800);w()};document.addEventListener('click',c);
+  presMsg('Il presentatore era acceso: clicca un punto qualsiasi per farlo ripartire.')}
 function bootPres(){
   if(typeof db==='undefined')return setTimeout(bootPres,500);
-  renderPres();
+  renderPres();applyMode('live');
+  db.ref(R('config/modalitaTombola')).on('value',s=>{applyMode(s.val());maybeResume()});
   db.ref(R('config/presentatore')).on('value',s=>{const v=s.val()||{};presCfg={numeri:v.numeri||DEFAULT_NUMERI,frasi:v.frasi||DEFAULT_FRASI};
     const a=document.getElementById('pres-numeri'),b=document.getElementById('pres-frasi');if(a&&document.activeElement!==a)a.value=presCfg.numeri;if(b&&document.activeElement!==b)b.value=presCfg.frasi});
   db.ref(R('config/presentatoreStato')).on('value',s=>{const v=s.val();const el=document.getElementById('pres-status');if(el&&!running&&v)el.innerText=(Date.now()-v.ts<120000?v.stato:'⏹ Spento')});
   db.ref(R('config/presentatoreCmd')).on('value',s=>{const c=s.val();if(!running){paused=c==='pausa';renderPres();return}if(c==='pausa'&&!paused){paused=true;setStatus('⏸ In pausa');renderPres()}if(c==='riprendi'&&paused){paused=false;setStatus('▶️ In corso');renderPres()}});
   setInterval(()=>{if(running)autoApprove()},4000);
   // se il PC era acceso col presentatore e la pagina si è ricaricata, chiede un clic per ripartire (serve per l'audio)
-  if(LS('pres_on')){const c=()=>{document.removeEventListener('click',c);const wait=()=>regiaAuth?presStart():setTimeout(wait,800);wait()};document.addEventListener('click',c);presMsg('Il presentatore era acceso: clicca un punto qualsiasi per farlo ripartire.')}
 }
 bootPres();
 })();
