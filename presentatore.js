@@ -60,7 +60,19 @@ async function connectEleven(){
   }catch(e){presMsg('Collegamento non riuscito ('+e.message+'). Controlla la chiave.')}
 }
 function forgetEleven(){LS('eleven_key',null);LS('eleven_voice',null);renderPres()}
+/* 1ª scelta: la voce di Pietro tramite la Radio Galleon accesa su questo PC (Fish Audio, piano gratuito) */
+const RADIO_URL='http://127.0.0.1:3100/api/voce-tombola';let radioOk=null;
+async function checkRadio(){try{const r=await fetch(RADIO_URL,{cache:'no-store'});const j=await r.json();radioOk=!!j.ok}catch(e){radioOk=false}renderPres();return radioOk}
+async function radioBlob(text,cacheable){
+  if(radioOk===null)await checkRadio();if(!radioOk)return null;
+  const key='radio|'+text;if(cacheable){const c=await cacheGet(key);if(c)return c}
+  const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),40000);
+  try{const r=await fetch(RADIO_URL,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({testo:text})});
+    if(!r.ok)throw new Error(r.status);const b=await r.blob();if(cacheable)cachePut(key,b);return b}
+  catch(e){return null}finally{clearTimeout(to)}
+}
 async function ttsBlob(text,cacheable){
+  const rb=await radioBlob(text,cacheable);if(rb)return rb;
   const k=elevenKey(),v=voiceId();if(!k||!v)return null;
   const key=v+'|'+text;
   if(cacheable){const c=await cacheGet(key);if(c)return c}
@@ -260,7 +272,7 @@ async function mainLoop(id){
 
 /* ---------- pannello ---------- */
 function renderPres(){
-  const st=document.getElementById('pres-voice');if(st){st.className='polli-status '+(voiceId()?'ok':'');st.innerText=voiceId()?'✓ Voce di Pietro collegata su questo PC':'Voce non collegata su questo PC (userà la voce del computer)'}
+  const st=document.getElementById('pres-voice');if(st){const ok=radioOk||voiceId();st.className='polli-status '+(ok?'ok':'');st.innerText=radioOk?'✓ Voce di Pietro tramite Radio Galleon (Fish, gratis)':voiceId()?'✓ Voce di Pietro (ElevenLabs) collegata su questo PC':'Voce non collegata: accendi la Radio Galleon su questo PC (altrimenti userà la voce del computer)'}
   const kb=document.getElementById('pres-keybox');if(kb)kb.style.display=voiceId()?'none':'block';
   const fb=document.getElementById('pres-forget');if(fb)fb.style.display=voiceId()?'inline-block':'none';
   const on=document.getElementById('pres-on'),pa=document.getElementById('pres-pausebtn'),of=document.getElementById('pres-off');
@@ -268,7 +280,7 @@ function renderPres(){
   if(pa){pa.innerText=paused?'▶️ Riprendi':'⏸ Pausa'}
 }
 async function testVoice(){presMsg('Prova voce…');await say('Ok ragazzi! Buonasera e, come sempre, benvenuti al Galleon!',true);presMsg('')}
-async function prepareNumbers(){if(!voiceId()){presMsg('Collega prima la voce.');return}
+async function prepareNumbers(){await checkRadio();if(!radioOk&&!voiceId()){presMsg('Accendi prima la Radio Galleon su questo PC.');return}
   for(let n=1;n<=90;n++){presMsg('Preparo i numeri: '+n+'/90');await ttsBlob(n+'... '+(smorfia[n]||'')+'!',true)}presMsg('✓ 90 numeri pronti su questo PC')}
 function presPauseToggle(){if(running)presPause(!paused);else db.ref(R('config/presentatoreCmd')).set(paused?'riprendi':'pausa')}
 
@@ -291,7 +303,7 @@ function maybeResume(){if(resumeAsked||running||tombolaMode!=='virtuale'||!LS('p
   presMsg('Il presentatore era acceso: clicca un punto qualsiasi per farlo ripartire.')}
 function bootPres(){
   if(typeof db==='undefined')return setTimeout(bootPres,500);
-  renderPres();applyMode('live');
+  renderPres();applyMode('live');checkRadio();setInterval(checkRadio,60000);
   db.ref(R('config/modalitaTombola')).on('value',s=>{applyMode(s.val());maybeResume()});
   db.ref(R('config/presentatore')).on('value',s=>{const v=s.val()||{};presCfg={numeri:v.numeri||DEFAULT_NUMERI,frasi:v.frasi||DEFAULT_FRASI};
     const a=document.getElementById('pres-numeri'),b=document.getElementById('pres-frasi');if(a&&document.activeElement!==a)a.value=presCfg.numeri;if(b&&document.activeElement!==b)b.value=presCfg.frasi});
