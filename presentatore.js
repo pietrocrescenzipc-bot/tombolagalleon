@@ -65,9 +65,12 @@ async function ttsBlob(text,cacheable){
   const key=v+'|'+text;
   if(cacheable){const c=await cacheGet(key);if(c)return c}
   const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),12000);
-  try{const r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+v+'?output_format=mp3_44100_128',{method:'POST',signal:ctrl.signal,
-      headers:{'xi-api-key':k,'Content-Type':'application/json',Accept:'audio/mpeg'},
-      body:JSON.stringify({text:spoken(text),model_id:ELEVEN_MODEL,voice_settings:{stability:.45,similarity_boost:.85,style:.35,use_speaker_boost:true}})});
+  try{let r=null;
+    // stesso modello della radio (eleven_v4, costa meno crediti); se non va, multilingual v2
+    for(const [model,vs] of [['eleven_v4',{stability:.5,similarity_boost:.95}],[ELEVEN_MODEL,{stability:.45,similarity_boost:.85,style:.35,use_speaker_boost:true}]]){
+      r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+v+'?output_format=mp3_44100_128',{method:'POST',signal:ctrl.signal,
+        headers:{'xi-api-key':k,'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text:spoken(text),model_id:model,voice_settings:vs})});
+      if(r.ok||r.status===401||r.status===402||r.status===429)break}
     if(!r.ok){if(r.status===401||r.status===402||r.status===429)presMsg('⚠️ ElevenLabs: crediti finiti o chiave non valida ('+r.status+'): uso la voce del computer.');throw new Error(r.status)}
     const b=await r.blob();if(cacheable)cachePut(key,b);return b;
   }catch(e){return null}finally{clearTimeout(to)}
