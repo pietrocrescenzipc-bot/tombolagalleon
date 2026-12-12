@@ -611,12 +611,13 @@ function toggleCardMode(cardKey,currentMode){const isGameStarted=drawnNumbers.le
 function approveCard(cardKey){db.ref(R(`cards/${cardKey}/approved`)).set(true)}
 function rejectCard(cardKey){if(confirm("Sei sicuro di voler rifiutare ed eliminare questa cartella?")){db.ref(R(`cards/${cardKey}`)).remove()}}
 function renderRegiaCardsList(cardsObj){
+  regiaCardsSnapshot=cardsObj||{};
   const listEl=document.getElementById('regia-cards-list');const countEl=document.getElementById('participants-count');const count=cardsObj?Object.keys(cardsObj).length:0;
   if(countEl)countEl.innerText=`(Totale: ${count})`; if(!listEl||!regiaAuth)return;
   if(!cardsObj||count===0){listEl.innerHTML='<i>Nessun partecipante registrato.</i>';return}
   let listHtml=''; Object.keys(cardsObj).sort((a,b)=>(cardsObj[a].createdAt||0)-(cardsObj[b].createdAt||0)).forEach(k=>{
     let c=cardsObj[k]; let isApproved=c.approved===true;
-    listHtml+=`<div class="approval-card-item ${isApproved?'':'pending'}"><div style="display:flex;align-items:center;gap:12px;"><img src="${esc(c.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);" onerror="handlePhotoError(this)" /><div><div style="font-size:1rem;font-weight:bold;color:#fff;">${esc(c.name)}</div><div style="font-size:.8rem;color:var(--gold-light);">Modalità: ${c.mode==='auto'?'🤖 Auto':'✍️ Manuale'}</div><div style="font-size:.75rem;color:${isApproved?'#2ecc71':'#f39c12'};font-weight:bold;margin-top:2px;">${isApproved?'✓ Cartella Approvata':'⏳ In attesa di verifica'}</div></div></div><div style="display:flex;flex-direction:column;gap:4px;">${!isApproved?`<button class="btn btn-sm btn-success" style="padding:6px 12px;font-size:.85rem;" onclick="approveCard('${k}')">✓ Approva</button><button class="btn btn-sm btn-danger" style="padding:4px 8px;font-size:.75rem;" onclick="rejectCard('${k}')">✕ Rifiuta</button>`:`<button class="btn btn-sm btn-danger" style="padding:4px 8px;font-size:.75rem;" onclick="rejectCard('${k}')">Elimina</button>`}</div></div>`;
+    listHtml+=`<div class="approval-card-item ${isApproved?'':'pending'}"><div style="display:flex;align-items:center;gap:12px;"><img src="${esc(c.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);" onerror="handlePhotoError(this)" /><div><div style="font-size:1rem;font-weight:bold;color:#fff;">${esc(c.name)}</div><div style="font-size:.8rem;color:var(--gold-light);">Modalità: ${c.mode==='auto'?'🤖 Auto':'✍️ Manuale'}</div><div style="font-size:.75rem;color:${isApproved?'#2ecc71':'#f39c12'};font-weight:bold;margin-top:2px;">${isApproved?'✓ Cartella Approvata':'⏳ In attesa di verifica'}</div></div></div><div style="display:flex;flex-direction:column;gap:4px;">${!isApproved?`<button class="btn btn-sm btn-success" style="padding:6px 12px;font-size:.85rem;" onclick="approveCard('${k}')">✓ Approva</button><button class="btn btn-sm btn-danger" style="padding:4px 8px;font-size:.75rem;" onclick="rejectCard('${k}')">✕ Rifiuta</button>`:`<button class="btn btn-sm btn-danger" style="padding:4px 8px;font-size:.75rem;" onclick="rejectCard('${k}')">Elimina</button>`}<button class="btn btn-sm" style="padding:4px 8px;font-size:.75rem;background:#38bdf8;color:#000;" onclick="showRecoveryQR('${k}')">📲 Ridai le cartelle</button></div></div>`;
   }); listEl.innerHTML=listHtml;
 }
 function renderMyCards(){
@@ -743,9 +744,26 @@ const myCardsCache={};const myCardRefs={};
 function watchMyCard(key){if(myCardRefs[key])return;const ref=db.ref(R('cards/'+key));myCardRefs[key]=ref;ref.on('value',snap=>{const v=snap.val();if(v){myCardsCache[key]=v;renderMyCards();if(activeFullscreenKey===key)openFullscreenCard(key);return}
   // cartella sparita: ricontrolla sul server dopo un attimo prima di toglierla (evita falsi allarmi)
   setTimeout(()=>{ref.get().then(s2=>{if(s2.exists())return;delete myCardsCache[key];ref.off();delete myCardRefs[key];localMyCardsKeys=localMyCardsKeys.filter(k=>k!==key);try{localStorage.setItem('my_tombola_cards',JSON.stringify(localMyCardsKeys))}catch(e){}renderMyCards()}).catch(()=>{})},2000)},()=>{})}
+/* ===== RECUPERO CARTELLE =====
+   1) stesso telefono e stesso browser: ritrova da solo le cartelle create (anche se la lista locale si è persa)
+   2) browser diverso (es. QR aperto da un'altra app): la Regia mostra un QR "Ridai le cartelle" al cliente */
+function addLocalCardKey(k){if(localMyCardsKeys.includes(k))return;localMyCardsKeys.push(k);try{localStorage.setItem('my_tombola_cards',JSON.stringify(localMyCardsKeys))}catch(e){}watchMyCard(k);renderMyCards()}
+function recoverOwnCards(){const u=auth.currentUser;if(!u||!u.isAnonymous)return;for(let n=1;n<=MAX_CARDS_PER_PHONE;n++){const k=u.uid+'_'+n;if(localMyCardsKeys.includes(k))continue;db.ref(R('cards/'+k)).get().then(s=>{if(s.exists())addLocalCardKey(k)}).catch(()=>{})}}
+function takeRecoveryLink(){try{const p=new URLSearchParams(location.search);const v=p.get('recupera');if(!v)return;
+  v.split(',').filter(k=>/^[A-Za-z0-9]{10,40}_[1-5]$/.test(k)).slice(0,MAX_CARDS_PER_PHONE).forEach(k=>{if(!localMyCardsKeys.includes(k))localMyCardsKeys.push(k)});
+  localStorage.setItem('my_tombola_cards',JSON.stringify(localMyCardsKeys));history.replaceState(null,'',location.pathname+location.hash)}catch(e){}}
+let regiaCardsSnapshot={};
+function showRecoveryQR(k){const all=regiaCardsSnapshot||{};const c=all[k];if(!c)return;
+  const keys=Object.keys(all).filter(x=>all[x]&&all[x].owner===c.owner).sort();
+  // dal nuovo browser il cliente non può segnare a mano: le sue cartelle passano in automatico
+  keys.forEach(x=>{if(all[x].mode!=='auto')db.ref(R('cards/'+x+'/mode')).set('auto').catch(()=>{})});
+  const url=location.origin+location.pathname+'?recupera='+keys.join(',')+'#giocatore';
+  let m=document.getElementById('recover-modal');if(!m){m=document.createElement('div');m.id='recover-modal';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:15px';m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m)}
+  m.innerHTML=`<div style="background:#fff;border-radius:14px;padding:18px;text-align:center;max-width:340px;color:#000"><div style="font-weight:900;font-size:1.15rem;margin-bottom:4px">📲 Cartelle di ${esc(c.name)}</div><div style="font-size:.9rem;margin-bottom:10px">Il cliente inquadra questo QR con la fotocamera: ritrova le sue ${keys.length} cartelle (in modalità automatica).</div><div id="recover-qr" style="display:inline-block"></div><div><button class="btn btn-sm" style="margin-top:12px;background:#222e42;color:#fff" onclick="document.getElementById('recover-modal').remove()">Chiudi</button></div></div>`;
+  try{new QRCode(document.getElementById('recover-qr'),{text:url,width:240,height:240})}catch(e){document.getElementById('recover-qr').innerText=url}}
 function startListeners(){
 if(listenersStarted)return;listenersStarted=true;
-localMyCardsKeys.forEach(watchMyCard);
+takeRecoveryLink();localMyCardsKeys.forEach(watchMyCard);recoverOwnCards();
 db.ref(R('gameState')).on('value',snapshot=>{const state=snapshot.val()||{};drawnNumbers=state.drawnNumbers||[];currentStageIndex=state.currentStageIndex||0;updateStageVisuals();for(let i=1;i<=90;i++){const ballEl=document.getElementById(`cell-${i}`);if(ballEl){if(drawnNumbers.includes(i))ballEl.classList.add('drawn');else ballEl.classList.remove('drawn')}}const lastValBadge=document.getElementById('banner-last-drawn-val');if(lastValBadge)lastValBadge.innerText=state.lastDrawn?state.lastDrawn:"--";if(state.lastDrawn&&lastAnimatedNumber!==null&&state.lastDrawn!==lastAnimatedNumber)showExtractionAnimation(state.lastDrawn);lastAnimatedNumber=state.lastDrawn||0;renderMyCards();if(activeFullscreenKey)openFullscreenCard(activeFullscreenKey)});
 db.ref(R('allWinnersList')).on('value',snapshot=>{const list=snapshot.val();confirmedWinnersObjects=list||[];renderSouvenirList()});
 let renderedWinnerKey=null;
