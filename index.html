@@ -771,6 +771,8 @@ window.onload=function(){
   auth.onAuthStateChanged(async user=>{
     if(!user){regiaAuth=false;applyRegiaState(null);auth.signInAnonymously().catch(()=>{setTimeout(()=>auth.signInAnonymously().catch(()=>alert('Connessione non riuscita: controlla internet e ricarica la pagina.')),3000)});return}
     startListeners();await applyRegiaState(user);
+    // dopo l'accesso (o un ricaricamento) i pulsanti dello spareggio devono comparire anche se il pari merito era già in corso
+    if(regiaAuth&&activeWinnerObj&&activeWinnerObj.tie)renderTieScreen(activeWinnerObj);
   });
   initPolliConnect();renderThemeSelect();
   const pp=document.getElementById('player-photo-preview');if(pp&&!pp.getAttribute('src'))pp.src=PLACEHOLDER_SELFIE;
