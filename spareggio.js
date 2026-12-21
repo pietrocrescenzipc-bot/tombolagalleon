@@ -23,11 +23,13 @@ window.renderTieScreen=function(w){
   const k=tieKey(w);const first=k!==lastTieKey;lastTieKey=k;
   const ids=players(w);
   if(typeof stopCaricatureSuspense==='function')stopCaricatureSuspense();
-  const cards=ids.map(id=>`<div class="tie-card"><img id="tiephoto-${id}" src="${photoCache[id]||''}" onerror="handlePhotoError(this)"><div class="tie-name">${esc(w.players[id].name)}</div></div>`).join('');
+  const cards=ids.map(id=>{const p=w.players[id];const car=p.caricatureUrl?`<img class="tie-car" src="${p.caricatureUrl}" onerror="this.remove()">`:(p.caricatureStatus==='drawing'?'<div class="tie-drawing">🎨<br>disegno la caricatura…</div>':'');
+    return `<div class="tie-card"><div class="tie-pics">${car}<img id="tiephoto-${id}" class="${car?'tie-selfie-small':''}" src="${photoCache[id]||''}" onerror="handlePhotoError(this)"></div><div class="tie-name">${esc(p.name)}</div></div>`}).join('');
   document.getElementById('winners-container').innerHTML=`<div class="tie-wrap"><div class="tie-title">⚖️ PARI MERITO PER ${esc(w.stage)}! ⚖️</div><div class="tie-sub">Vincitori, venite al <b>BANCONE</b> per lo spareggio: <b>STOPPA IL CRONOMETRO A 10 SECONDI!</b><br>In palio: ${esc((typeof prizesConfig!=='undefined'&&prizesConfig[w.stage])||'')}</div><div class="tie-grid">${cards}</div></div>`;
   ids.forEach(id=>{if(photoCache[id]!==undefined)return;photoCache[id]='';db.ref(R('cards/'+id+'/photo')).get().then(s=>{photoCache[id]=s.val()||'';const i=document.getElementById('tiephoto-'+id);if(i)i.src=photoCache[id]}).catch(()=>{})});
   document.getElementById('winner-modal').style.display='flex';
   if(first){if(typeof playWinMusic==='function')playWinMusic();if(typeof celebrateConfetti==='function')celebrateConfetti()}
+  drawTieCaricatures(w);
   // regia: chi vince lo spareggio al bancone
   const ra=document.getElementById('regia-win-alert');
   if(regiaAuth&&ra){ra.style.display='block';
@@ -42,6 +44,26 @@ window.renderTieScreen=function(w){
 };
 window.clearTieUi=function(){const tb=document.getElementById('regia-tie-box');if(tb)tb.remove();const o=document.getElementById('tie-overlay');if(o)o.remove()};
 
+/* caricature dei vincitori a pari merito: le disegna la regia collegata a Pollinations (circa 2 cent l'una) */
+let drawingTie=false;
+function drawTieCaricatures(w){
+  if(drawingTie||!regiaAuth||typeof getPolliKey!=='function'||!getPolliKey())return;
+  const id=players(w).find(x=>!w.players[x].caricatureUrl&&!w.players[x].caricatureStatus);if(!id)return;
+  drawingTie=true;const done=()=>{drawingTie=false;const c=activeWinnerObj;if(c&&c.tie)setTimeout(()=>renderTieScreen(activeWinnerObj),300)};
+  db.ref(R('currentWinner')).transaction(cur=>{if(!cur||!cur.tie||cur.startedAt!==w.startedAt||!cur.players[id]||cur.players[id].caricatureStatus||cur.players[id].caricatureUrl)return;cur.players[id].caricatureStatus='drawing';return cur},(err,ok)=>{
+    if(err||!ok){done();return}
+    const photo=photoCache[id]?Promise.resolve(photoCache[id]):db.ref(R('cards/'+id+'/photo')).get().then(s=>s.val()||'');
+    photo.then(ph=>generateAICaricature(ph)).then(url=>{
+      db.ref(R('cards/'+id)).transaction(c=>{if(!c)return;c.caricatureUrl=url;return c});
+      return db.ref(R('currentWinner')).transaction(cur=>{if(!cur)return;
+        if(cur.tie&&cur.startedAt===w.startedAt&&cur.players[id]){cur.players[id].caricatureUrl=url;cur.players[id].caricatureStatus='done';return cur}
+        if(!cur.tie&&cur.cardId===id&&!cur.caricatureUrl){cur.caricatureUrl=url;cur.caricatureStatus='done';return cur}
+        return}).then(()=>db.ref(R('allWinnersList')).transaction(list=>{if(!list)return;let ch=false;(Array.isArray(list)?list:Object.values(list)).forEach(x=>{if(x&&x.cardId===id&&x.stage===w.stage&&!x.caricatureUrl){x.caricatureUrl=url;ch=true}});return ch?list:undefined}));
+    }).catch(e=>{console.warn(e);db.ref(R('currentWinner')).transaction(cur=>{if(cur&&cur.tie&&cur.startedAt===w.startedAt&&cur.players[id]){cur.players[id].caricatureStatus='failed';return cur}
+        if(cur&&!cur.tie&&cur.cardId===id&&!cur.caricatureUrl){cur.caricatureStatus='failed';return cur}return})}).finally(done);
+  });
+}
+
 /* regia: assegna la vincita a chi ha vinto lo spareggio al bancone -> poi tutto come sempre */
 window.pickTieWinner=function(id){
   const w=activeWinnerObj;if(!regiaAuth||!w||!w.tie||!w.players[id])return;
@@ -49,7 +71,8 @@ window.pickTieWinner=function(id){
   db.ref(R('cards/'+id+'/photo')).get().then(s=>db.ref(R('currentWinner')).transaction(cur=>{
     if(!cur||!cur.tie||cur.startedAt!==w.startedAt)return;
     return {cardId:id,name:cur.players[id].name,photo:s.val()||'',stage:cur.stage,score:cur.players[id].score||0,
-      tiebreak:{others:Object.keys(cur.players).filter(x=>x!==id).map(x=>cur.players[x].name)}};
+      tiebreak:{others:Object.keys(cur.players).filter(x=>x!==id).map(x=>cur.players[x].name)},
+      ...(cur.players[id].caricatureUrl?{caricatureUrl:cur.players[id].caricatureUrl,caricatureStatus:'done'}:cur.players[id].caricatureStatus==='drawing'?{caricatureStatus:'drawing'}:{})};
   })).catch(()=>alert('Non riesco a salvare il vincitore, riprova.'));
 };
 window.tieWinnerText=function(w){const t=w&&w.tiebreak;if(!t)return '';return 'Ha vinto lo spareggio al bancone'+(t.others&&t.others.length?' contro '+t.others.join(', '):'')};
@@ -65,6 +88,11 @@ body.tie-active .btn-confirm-banner,body.tie-active .win-only{display:none!impor
 .tie-card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#000}
 .tie-name{color:#fff;font-weight:900;font-size:clamp(1rem,1.8vw,1.5rem);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tie-res{color:var(--gold-light);font-size:clamp(.9rem,1.5vw,1.25rem);margin-top:4px}
+.tie-pics{position:relative}
+.tie-car{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}
+.tie-card img.tie-selfie-small{position:absolute;right:-8px;bottom:-8px;width:38%;aspect-ratio:1;border-radius:50%;border:3px solid var(--gold)}
+.tie-drawing{width:100%;aspect-ratio:1;border-radius:12px;background:#1a2436;color:var(--gold-light);display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:clamp(.8rem,1.3vw,1.1rem);animation:tiepulse 1.2s infinite alternate}
+@keyframes tiepulse{from{opacity:.6}to{opacity:1}}
 #tie-overlay{position:fixed;inset:0;background:rgba(5,8,15,.96);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px}
 .tie-phone{background:#111a2b;border:2px solid var(--gold);border-radius:18px;padding:20px;max-width:380px;width:100%;text-align:center;color:#fff}
 .tie-phone p{margin:8px 0;line-height:1.35}`;
