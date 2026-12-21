@@ -193,12 +193,22 @@ function extraLine(n){
 
 async function handleWinner(id){
   const w=activeWinnerObj;if(!w)return;const wk=w.cardId+'|'+w.stage;
+  if(w.tie){ // pari merito: spareggio "stoppa il cronometro" sui telefoni
+    setStatus('⚖️ Spareggio per '+w.stage);
+    const names=Object.values(w.players||{}).map(p=>cleanName(p.name));
+    await sleep(1500);
+    await say('Fermi tutti! Pari merito per '+(STAGE_SAY[w.stage]||w.stage)+' tra '+namesList(names.slice(0,5))+'! Si va allo spareggio: sul vostro telefono è apparso un cronometro. Fermatelo il più vicino possibile a dieci secondi! Attenzione: dopo tre secondi il tempo sparisce!');
+    const t0=Date.now();
+    while(running&&id===loopId&&Date.now()-t0<300000){const c=activeWinnerObj;if(!c||!c.tie)break;await sleep(700)}
+    return;
+  }
   setStatus('🏆 Vincita: '+w.name+' ('+w.stage+')');
   const name=cleanName(w.name);const prize=prizesConfig[w.stage]||'';
   await sleep(1500);
   await say(pick(['Fermi tutti! Abbiamo ','Ragazzi, abbiamo ','Ci siamo! Abbiamo '])+UN_STAGE[w.stage]+'!');
   let txt='Complimenti a '+name+'!'+(prize?' Vince: '+prize+'!':'');
-  if(w.others&&w.others.length)txt+=' Erano in parità anche '+namesList(w.others.slice(0,3).map(o=>o.name))+', ma vince la cartella con la somma dei numeri più alta.';
+  if(w.tiebreak&&w.tiebreak.mode==='cronometro'&&w.tiebreak.list&&w.tiebreak.list[0])txt+=' Ha vinto lo spareggio fermando il cronometro a '+(w.tiebreak.list[0].ms/1000).toFixed(2).replace('.',',')+' secondi!';
+  else if(w.tiebreak&&w.tiebreak.mode==='somma')txt+=' Nessuno ha giocato lo spareggio, quindi vince la cartella con la somma dei numeri più alta.';
   txt+=pick([' Passa al bancone a ritirare il premio!',' Vieni al bancone a prenderti il premio, fatti vedere!',' Fatti vedere al bancone che ti aspetta il premio!']);
   await say(txt);
   // aspetta la caricatura (max 45 secondi)
