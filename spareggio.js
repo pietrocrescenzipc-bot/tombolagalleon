@@ -24,7 +24,7 @@ window.renderTieScreen=function(w){
   const ids=players(w);
   if(typeof stopCaricatureSuspense==='function')stopCaricatureSuspense();
   const cards=ids.map(id=>{const p=w.players[id];const car=p.caricatureUrl?`<img class="tie-car" src="${p.caricatureUrl}" onerror="this.remove()">`:(p.caricatureStatus==='drawing'?'<div class="tie-drawing">🎨<br>disegno la caricatura…</div>':'');
-    return `<div class="tie-card"><div class="tie-pics">${car}<img id="tiephoto-${id}" class="${car?'tie-selfie-small':''}" src="${photoCache[id]||''}" onerror="handlePhotoError(this)"></div><div class="tie-name">${esc(p.name)}</div>${regiaAuth?`<button class="btn tie-pick" onclick="pickTieWinner('${id}')">🏆 Ha vinto</button>`:''}</div>`}).join('');
+    return `<div class="tie-card"><div class="tie-pics">${car}<img id="tiephoto-${id}" class="${car?'tie-selfie-small':''}" src="${photoCache[id]||''}" onerror="handlePhotoError(this)"></div><div class="tie-name">${esc(p.name)}</div></div>`}).join('');
   document.getElementById('winners-container').innerHTML=`<div class="tie-wrap"><div class="tie-title">⚖️ PARI MERITO PER ${esc(w.stage)}! ⚖️</div><div class="tie-sub">Vincitori, venite al <b>BANCONE</b> per lo spareggio: <b>STOPPA IL CRONOMETRO A 10 SECONDI!</b><br>In palio: ${esc((typeof prizesConfig!=='undefined'&&prizesConfig[w.stage])||'')}</div><div class="tie-grid">${cards}</div></div>`;
   ids.forEach(id=>{if(photoCache[id]!==undefined)return;photoCache[id]='';db.ref(R('cards/'+id+'/photo')).get().then(s=>{photoCache[id]=s.val()||'';const i=document.getElementById('tiephoto-'+id);if(i)i.src=photoCache[id]}).catch(()=>{})});
   document.getElementById('winner-modal').style.display='flex';
@@ -88,8 +88,6 @@ body.tie-active .btn-confirm-banner,body.tie-active .win-only{display:none!impor
 .tie-card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#000}
 .tie-name{color:#fff;font-weight:900;font-size:clamp(1rem,1.8vw,1.5rem);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tie-res{color:var(--gold-light);font-size:clamp(.9rem,1.5vw,1.25rem);margin-top:4px}
-.tie-pick{width:100%;margin-top:10px;padding:12px 6px;font-size:1.05rem;font-weight:900;background:#27ae60;color:#fff;border:2px solid var(--gold-light);border-radius:10px;cursor:pointer}
-body.is-player .tie-pick{display:none!important}
 .tie-pics{position:relative}
 .tie-car{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}
 .tie-card img.tie-selfie-small{position:absolute;right:-8px;bottom:-8px;width:38%;aspect-ratio:1;border-radius:50%;border:3px solid var(--gold)}
