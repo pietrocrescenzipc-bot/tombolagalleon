@@ -365,6 +365,26 @@ async function saveCaricature(url,name,share){
     window.open(url,'_blank');alert('Si è aperta la caricatura: tieni premuto sull\'immagine e scegli "Salva immagine".');
   }
 }
+/* ===== ARCHIVIO CARICATURE SUL PC VALENTINA =====
+   Solo sul PC con "Questo è il PC Valentina" attivo: ogni caricatura dei vincitori viene mandata al server del Live Wall
+   (http://localhost:3000), che la salva nella cartella "social-wall\\Caricature tombola". Da lì finisce su Drive per i post. */
+const CARIC_ARCHIVE_URL='http://localhost:3000/api/caricatura';
+function caricArchivedSet(){try{return new Set(JSON.parse(localStorage.getItem('caric_archiviate')||'[]'))}catch(e){return new Set()}}
+function caricArchivedAdd(id){try{const a=[...caricArchivedSet(),id].slice(-300);localStorage.setItem('caric_archiviate',JSON.stringify(a))}catch(e){}}
+const caricArchiving=new Set();
+async function archiveCaricature(w){
+  if(!w||!w.caricatureUrl||!isCaricatureStation())return;
+  const id=(String(w.cardId||'')+String(w.stage||'')).replace(/[^a-zA-Z0-9]/g,'').slice(0,40)+(IS_PROD?'':'test');
+  if(!id||caricArchiving.has(id)||caricArchivedSet().has(id))return;
+  caricArchiving.add(id);
+  try{
+    const blob=await (await fetch(w.caricatureUrl)).blob();
+    const r=await fetch(CARIC_ARCHIVE_URL,{method:'POST',targetAddressSpace:'local',headers:{'Content-Type':blob.type||'image/jpeg','X-Caricatura-Nome':encodeURIComponent(w.name||''),'X-Caricatura-Premio':encodeURIComponent((IS_PROD?'':'PROVA-')+(w.stage||'')),'X-Caricatura-Id':id},body:blob});
+    if(r.ok)caricArchivedAdd(id);else console.warn('Archivio caricatura: risposta',r.status);
+  }catch(e){console.warn('Archivio caricatura non riuscito (il Live Wall è acceso?)',e)}
+  finally{caricArchiving.delete(id)}
+}
+function archiveAllCaricatures(){try{const all=(Array.isArray(confirmedWinnersObjects)?confirmedWinnersObjects:Object.values(confirmedWinnersObjects||{}));all.forEach(archiveCaricature);if(activeWinnerObj&&!activeWinnerObj.tie)archiveCaricature(activeWinnerObj)}catch(e){}}
 /* ===== FOTO RICORDO (stampante istantanea Kodak, formato 2x3) ===== */
 function souvenirWinners(){const all=(Array.isArray(confirmedWinnersObjects)?confirmedWinnersObjects:Object.values(confirmedWinnersObjects||{})).slice();
   if(activeWinnerObj&&!all.some(w=>sameWinner(w,activeWinnerObj)))all.push(activeWinnerObj);return all.filter(w=>w&&w.caricatureUrl)}
@@ -708,10 +728,10 @@ function startListeners(){
 if(listenersStarted)return;listenersStarted=true;
 localMyCardsKeys.forEach(watchMyCard);
 db.ref(R('gameState')).on('value',snapshot=>{const state=snapshot.val()||{};drawnNumbers=state.drawnNumbers||[];currentStageIndex=state.currentStageIndex||0;updateStageVisuals();for(let i=1;i<=90;i++){const ballEl=document.getElementById(`cell-${i}`);if(ballEl){if(drawnNumbers.includes(i))ballEl.classList.add('drawn');else ballEl.classList.remove('drawn')}}const lastValBadge=document.getElementById('banner-last-drawn-val');if(lastValBadge)lastValBadge.innerText=state.lastDrawn?state.lastDrawn:"--";if(state.lastDrawn&&lastAnimatedNumber!==null&&state.lastDrawn!==lastAnimatedNumber)showExtractionAnimation(state.lastDrawn);lastAnimatedNumber=state.lastDrawn||0;renderMyCards();if(activeFullscreenKey)openFullscreenCard(activeFullscreenKey)});
-db.ref(R('allWinnersList')).on('value',snapshot=>{const list=snapshot.val();confirmedWinnersObjects=list||[];renderSouvenirList()});
+db.ref(R('allWinnersList')).on('value',snapshot=>{const list=snapshot.val();confirmedWinnersObjects=list||[];renderSouvenirList();archiveAllCaricatures()});
 let renderedWinnerKey=null;
 db.ref(R('currentWinner')).on('value',snapshot=>{
-  const winner=snapshot.val();activeWinnerObj=winner;
+  const winner=snapshot.val();activeWinnerObj=winner;if(winner&&!winner.tie&&winner.caricatureUrl)archiveCaricature(winner);
   const modal=document.getElementById('winner-modal');const regiaAlert=document.getElementById('regia-win-alert');
   document.body.classList.toggle('tie-active',!!(winner&&winner.tie));
   if(winner&&winner.tie){renderedWinnerKey=null;clearTimeout(caricatureWaitTimer);renderTieScreen(winner);return}
