@@ -683,7 +683,7 @@ function checkAutomaticWins(){
 }
 // Vincitore assente o cartella irregolare: la sua cartella viene sospesa e il premio resta in palio
 function rejectWinner(){
-  const w=activeWinnerObj;if(!w)return;if(w.tie){alert('Spareggio in corso: aspetta che finisca (o premi "Chiudi lo spareggio adesso").');return}
+  const w=activeWinnerObj;if(!w)return;if(w.tie){alert('Pari merito in corso: dopo lo spareggio al bancone premi il nome di chi ha vinto.');return}
   if(!confirm('Vincita NON valida per '+w.name+'?\nLa sua cartella viene sospesa e il premio '+w.stage+' resta in gioco.'))return;
   stopAllAudioCompletely();
   db.ref(R('currentWinner')).transaction(cur=>{if(!cur||!sameWinner(cur,w))return;return null},(err,committed)=>{
@@ -696,7 +696,7 @@ function confirmAndCloseWinnerModal(){
   stopAllAudioCompletely();
   const hide=()=>{document.getElementById('winner-modal').style.display='none';document.getElementById('regia-win-alert').style.display='none';resumeBgMusic()};
   const w=activeWinnerObj;if(!w){hide();return}
-  if(w.tie){alert('Spareggio in corso: aspetta che finisca (o premi "Chiudi lo spareggio adesso").');return}
+  if(w.tie){alert('Pari merito in corso: dopo lo spareggio al bancone premi il nome di chi ha vinto.');return}
   let finalW=w;
   // Sicuro anche con più telefoni in regia: solo il primo "Convalida" conta, gli altri non fanno nulla
   db.ref(R('currentWinner')).transaction(cur=>{if(!cur||!sameWinner(cur,w))return;finalW=cur;return null},(err,committed)=>{
@@ -782,7 +782,7 @@ db.ref(R('currentWinner')).on('value',snapshot=>{
       <div class="selfie-slide-box" id="box-selfie"><div class="nfl-badge-label">FOTO VINCITORE</div><img src="${esc(winner.photo)}" class="nfl-photo" alt="Foto Vincitore" onerror="handlePhotoError(this)"><div class="winner-info-overlay"><div class="winner-name-text">${esc(winner.name)}</div><div class="winner-prize-text">${winner.stage}: ${esc(prizesConfig[winner.stage])}</div>${winner.tiebreak?`<div class="winner-prize-text" style="font-size:.8em;opacity:.9">⚖️ ${esc(tieWinnerText(winner))}</div>`:''}</div></div>
       <div class="cartoon-slide-box" id="box-cartoon"><div class="nfl-badge-label">🎨 LA SUA CARICATURA</div><div class="caricature-drawing" id="caricature-drawing"><div class="pencil" id="caricature-emoji">🎨</div><div id="caricature-msg" class="caricature-msg">Stiamo creando<br>la tua caricatura…</div><div class="cbar"><div id="caricature-bar"></div></div></div><img id="winner-caricature-img" class="nfl-photo-cartoon" alt="Caricatura" style="display:none"><div class="winner-info-overlay"><div class="winner-name-text">${esc(winner.name)}</div><div class="winner-prize-text">🏆 Campione di ${winner.stage}!</div></div></div>`;
       modal.style.display='flex';
-      if(regiaAuth){regiaAlert.style.display='block';document.getElementById('regia-win-alert-text').innerText=`${winner.name} ha fatto ${winner.stage} (${prizesConfig[winner.stage]})!`+(winner.tiebreak?`\n⚖️ ${tieWinnerText(winner,true)}`:'')}
+      if(regiaAuth){regiaAlert.style.display='block';document.getElementById('regia-win-alert-text').innerText=`${winner.name} ha fatto ${winner.stage} (${prizesConfig[winner.stage]})!`+(winner.tiebreak?`\n⚖️ ${tieWinnerText(winner)}`:'')}
       setTimeout(()=>{const w=activeWinnerObj;if(!w||w.caricatureStatus==='failed')return;const selfieBox=document.getElementById('box-selfie');const cartoonBox=document.getElementById('box-cartoon');if(selfieBox)selfieBox.classList.add('slid-left');if(cartoonBox)cartoonBox.classList.add('visible')},500);
       celebrateConfetti();startCaricatureSuspense();
       // se nessuna Regia collegata inizia a disegnare entro 12 secondi, resta solo il selfie
