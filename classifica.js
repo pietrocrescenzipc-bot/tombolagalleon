@@ -28,7 +28,7 @@ function render(){
   const t=document.getElementById('classifica-stage');if(t)t.innerText=st?('per '+st+(prizesConfig[st]?' ('+prizesConfig[st]+')':'')):'';
   if(!st){box.innerHTML='<i>Partita conclusa.</i>';return}
   if(!tot){box.innerHTML='<i>Nessuna cartella in gioco.</i>';return}
-  if(!rows.length){box.innerHTML='<i>Nessuna cartella approvata: approvale qui sotto in "Partecipanti e Approvazioni".</i>';return}
+  if(!rows.length){box.innerHTML='<i>Nessuna cartella approvata: approvale in fondo alla pagina, in "Partecipanti e Approvazioni".</i>';return}
   if(!drawnNumbers.length){box.innerHTML='<i>Partita non ancora iniziata: si aggiorna da solo dal primo numero.</i>';return}
   // sempre i più vicini, anche quando mancano ancora molti numeri (es. inizio Tombola)
   const near=rows.filter(r=>r.left<=3);const top=near.length>=5?near.slice(0,15):rows.slice(0,5);
