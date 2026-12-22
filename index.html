@@ -367,47 +367,44 @@ async function saveCaricature(url,name,share){
     window.open(url,'_blank');alert('Si è aperta la caricatura: tieni premuto sull\'immagine e scegli "Salva immagine".');
   }
 }
-/* ===== ARCHIVIO CARICATURE SUL PC VALENTINA =====
-   Solo sul PC con "Questo è il PC Valentina" attivo: ogni caricatura dei vincitori viene mandata al server del Live Wall
-   (http://localhost:3000), che la salva nella cartella "social-wall\\Caricature tombola". Da lì finisce su Drive per i post. */
-const CARIC_ARCHIVE_URL='http://localhost:3000/api/caricatura';
-function caricArchivedSet(){try{return new Set(JSON.parse(localStorage.getItem('caric_archiviate')||'[]'))}catch(e){return new Set()}}
-function caricArchivedAdd(id){try{const a=[...caricArchivedSet(),id].slice(-300);localStorage.setItem('caric_archiviate',JSON.stringify(a))}catch(e){}}
+/* ===== CARICATURE SU GOOGLE DRIVE =====
+   Ogni caricatura dei vincitori va da sola nella cartella Drive "Galleon Social / Caricature tombola" (per post, storie e reel).
+   La manda qualsiasi dispositivo entrato in Regia, tramite il ricevitore drive/ricevitore-caricature.gs. Niente Wall, niente PC da tenere acceso. */
+const DRIVE_CARIC_URL='';
+function caricArchivedSet(){try{return new Set(JSON.parse(localStorage.getItem('caric_drive')||'[]'))}catch(e){return new Set()}}
+function caricArchivedAdd(id){try{const a=[...caricArchivedSet(),id].slice(-300);localStorage.setItem('caric_drive',JSON.stringify(a))}catch(e){}}
 const caricArchiving=new Set();
 // impronta dell'immagine: lo stesso telefono può vincere lo stesso premio in serate diverse
 function caricHash(t){let h=5381;t=String(t);for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;return h.toString(36)}
 let caricOk=0,caricKo=[];
-function caricArchiveStatus(ok,why,w){if(ok)caricOk++;else caricKo.push({why,name:(w&&w.name)||'',stage:(w&&w.stage)||''});renderCaricStatus()}
-function renderCaricStatus(done){const el=document.getElementById('caric-archive-status');if(!el)return;const t=document.getElementById('caric-archive-text');
-  const pc=caricKo.filter(k=>k.why!=='img'),im=caricKo.filter(k=>k.why==='img');
-  if(!caricKo.length){if(done){el.style.display='block';t.innerHTML=caricOk?'✅ <b>Salvate '+caricOk+' caricature su questo PC.</b> Stanotte vanno su Drive.':'✅ <b>Nessuna caricatura da salvare:</b> sono già tutte su questo PC.';setTimeout(()=>{if(!caricKo.length)el.style.display='none'},8000)}else el.style.display='none';return}
-  el.style.display='block';
-  t.innerHTML='⚠️ <b>'+caricKo.length+' caricature non salvate su questo PC.</b> '+(pc.length?'Il PC non risponde alla tombola: accendi il Live Wall e, se il browser chiede di accedere alla rete locale o ad altre app del dispositivo, premi <b>Consenti</b>. ':'')+(im.length?'Immagine online non più scaricabile: '+esc(im.map(k=>k.name+' ('+k.stage+')').join(', '))+'.':'')}
-async function retryCaricatures(){const b=document.getElementById('caric-retry');if(b){b.disabled=true;b.innerText='⏳ Salvo...'}caricOk=0;caricKo=[];
-  try{const all=(Array.isArray(confirmedWinnersObjects)?confirmedWinnersObjects:Object.values(confirmedWinnersObjects||{}));for(const w of all)await archiveCaricature(w);await archiveOldCaricatures()}catch(e){}
-  if(b){b.disabled=false;b.innerText='🔄 Riprova'}renderCaricStatus(true)}
-// Recupero: a ogni apertura della regia su Valentina salva anche le caricature delle partite già azzerate che mancano
+async function archiveCaricature(w,at){
+  if(!w||!w.caricatureUrl||!regiaAuth||!DRIVE_CARIC_URL||!IS_PROD&&!window.__provaDrive)return;
+  const id=(String(w.cardId||'')+String(w.stage||'')).replace(/[^a-zA-Z0-9]/g,'').slice(0,40)+caricHash(w.caricatureUrl);
+  if(caricArchiving.has(id)||caricArchivedSet().has(id))return;
+  caricArchiving.add(id);
+  try{
+    const token=await auth.currentUser.getIdToken();
+    const r=await fetch(DRIVE_CARIC_URL,{method:'POST',body:JSON.stringify({token,id,at:at||Date.now(),name:w.name||'',stage:w.stage||'',img:w.caricatureUrl})});
+    const j=await r.json();if(!j.ok)throw new Error(j.errore||'risposta non valida');
+    caricArchivedAdd(id);caricOk++;
+  }catch(e){console.warn('Caricatura su Drive non riuscita',e);caricKo.push({name:w.name||'',stage:w.stage||'',why:String(e.message||e).slice(0,90)})}
+  finally{caricArchiving.delete(id);renderCaricStatus()}
+}
+function archiveAllCaricatures(){try{const all=(Array.isArray(confirmedWinnersObjects)?confirmedWinnersObjects:Object.values(confirmedWinnersObjects||{}));all.forEach(w=>archiveCaricature(w));if(activeWinnerObj&&!activeWinnerObj.tie)archiveCaricature(activeWinnerObj)}catch(e){}}
+// Recupero: manda anche le caricature delle partite già azzerate che mancano su Drive
 async function archiveOldCaricatures(){
-  if(!regiaAuth||!isCaricatureStation())return;
+  if(!regiaAuth)return;
   try{const h=(await db.ref(R('history')).get()).val()||{};
     for(const g of Object.values(h)){if(!g||!(g.at>Date.UTC(2026,11,21,16,30)))continue; // le precedenti sono già su Drive
-      for(const w of (g.winners||[]))if(w&&w.avatar)await archiveCaricature({cardId:w.cardId,stage:w.stage,name:w.name,caricatureUrl:w.avatar})}
+      for(const w of (g.winners||[]))if(w&&w.avatar)await archiveCaricature({cardId:w.cardId,stage:w.stage,name:w.name,caricatureUrl:w.avatar},g.at)}
   }catch(e){console.warn('Recupero caricature',e)}
 }
-async function archiveCaricature(w){
-  if(!w||!w.caricatureUrl||!isCaricatureStation())return;
-  const id=(String(w.cardId||'')+String(w.stage||'')).replace(/[^a-zA-Z0-9]/g,'').slice(0,40)+caricHash(w.caricatureUrl)+(IS_PROD?'':'t');
-  if(!id||caricArchiving.has(id)||caricArchivedSet().has(id))return;
-  caricArchiving.add(id);
-  let step='img';
-  try{
-    const ri=await fetch(w.caricatureUrl);if(!ri.ok)throw new Error('immagine '+ri.status);const blob=await ri.blob();step='pc';
-    const r=await fetch(CARIC_ARCHIVE_URL,{method:'POST',headers:{'Content-Type':blob.type||'image/jpeg','X-Caricatura-Nome':encodeURIComponent(w.name||''),'X-Caricatura-Premio':encodeURIComponent((IS_PROD?'':'PROVA-')+(w.stage||'')),'X-Caricatura-Id':id},body:blob});
-    if(r.ok)caricArchivedAdd(id);else console.warn('Archivio caricatura: risposta',r.status);caricArchiveStatus(r.ok,'server',w);
-  }catch(e){caricArchiveStatus(false,step,w);console.warn('Archivio caricatura non riuscito (il Live Wall è acceso?)',e)}
-  finally{caricArchiving.delete(id)}
-}
-function archiveAllCaricatures(){try{const all=(Array.isArray(confirmedWinnersObjects)?confirmedWinnersObjects:Object.values(confirmedWinnersObjects||{}));all.forEach(archiveCaricature);if(activeWinnerObj&&!activeWinnerObj.tie)archiveCaricature(activeWinnerObj)}catch(e){}}
+function renderCaricStatus(done){const el=document.getElementById('caric-archive-status');if(!el)return;const t=document.getElementById('caric-archive-text');
+  if(!caricKo.length){if(done){el.style.display='block';t.innerHTML=caricOk?'✅ <b>Caricature mandate su Drive: '+caricOk+'.</b>':'✅ <b>Niente da mandare:</b> le caricature sono già su Drive.';setTimeout(()=>{if(!caricKo.length)el.style.display='none'},8000)}else el.style.display='none';return}
+  el.style.display='block';t.innerHTML='⚠️ <b>Caricature non arrivate su Drive: '+caricKo.length+'.</b> '+esc(caricKo.slice(0,6).map(k=>k.name+' ('+k.stage+'): '+k.why).join(' · '))}
+async function retryCaricatures(){const b=document.getElementById('caric-retry');if(b){b.disabled=true;b.innerText='⏳ Invio...'}caricOk=0;caricKo=[];
+  try{const all=(Array.isArray(confirmedWinnersObjects)?confirmedWinnersObjects:Object.values(confirmedWinnersObjects||{}));for(const w of all)await archiveCaricature(w);await archiveOldCaricatures()}catch(e){}
+  if(b){b.disabled=false;b.innerText='🔄 Riprova'}renderCaricStatus(true)}
 /* ===== FOTO RICORDO (stampante istantanea Kodak, formato 2x3) ===== */
 function souvenirWinners(){const all=(Array.isArray(confirmedWinnersObjects)?confirmedWinnersObjects:Object.values(confirmedWinnersObjects||{})).slice();
   if(activeWinnerObj&&!all.some(w=>sameWinner(w,activeWinnerObj)))all.push(activeWinnerObj);return all.filter(w=>w&&w.caricatureUrl)}
