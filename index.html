@@ -158,6 +158,8 @@
     .polli-status{margin:10px 0;padding:10px;border-radius:8px;font-weight:bold;font-size:.95rem}
     .polli-status.ok{background:rgba(46,204,113,.15);border:1px solid #2ecc71;color:#2ecc71}
     .polli-status.ko{background:rgba(243,156,18,.12);border:1px solid var(--gold);color:var(--gold-light)}
+    /* telefono: la barra del browser non deve coprire i pulsanti in basso */
+    @supports (height:100dvh){#winner-modal{height:100dvh}.winner-box{height:96dvh;max-height:96dvh}}
   </style>  </style>
 </head>
 <body>
@@ -550,7 +552,7 @@ async function applyRegiaState(user){
   regiaAuth=isAdmin;
   document.getElementById('regia-login').style.display=isAdmin?'none':'block';
   document.getElementById('regia-content').style.display=isAdmin?'block':'none';
-  if(isAdmin){startRegiaCardsListener();startPolliHealth()}else{stopRegiaCardsListener()}
+  if(isAdmin){startRegiaCardsListener();startPolliHealth();if(activeWinnerObj){showRegiaWinAlert(activeWinnerObj);maybeStartCaricature(activeWinnerObj)}}else{stopRegiaCardsListener()}
 }
 let regiaCardsRef=null;
 function startRegiaCardsListener(){if(regiaCardsRef)return;regiaCardsRef=db.ref(R('cards'));regiaCardsRef.on('value',snap=>{allGlobalCardsCache=snap.val();renderRegiaCardsList(allGlobalCardsCache)})}
@@ -574,7 +576,7 @@ function drawNumber(){
   },(err,committed,snap)=>{
     if(err){drawLock=false;alert('Estrazione non riuscita, riprova.');return}
     if(!committed){drawLock=false;alert("Tutti i numeri sono stati estratti!");return}
-    const st=snap.val()||{};drawnNumbers=st.drawnNumbers||[];checkAutomaticWins();
+    const st=snap.val()||{};drawnNumbers=st.drawnNumbers||[];checkAutomaticWins(st.currentStageIndex||0);
   },false);
 }
 function showExtractionAnimation(num){const overlay=document.getElementById('extraction-overlay');const ball=document.getElementById('overlay-ball');const smorfiaText=document.getElementById('overlay-smorfia');ball.innerText=num;smorfiaText.innerText=num+" - "+(smorfia[num]||"Numero fortunato");overlay.style.display='flex';setTimeout(()=>{overlay.style.display='none'},3200)}
@@ -601,10 +603,13 @@ function addPlayerCard(){
 function toggleCardMode(cardKey,currentMode){const isGameStarted=drawnNumbers.length>0;const newMode=currentMode==='auto'?'manual':'auto';const labelNewMode=newMode==='auto'?'AUTOMATICA (segna il sistema)':'MANUALE (segni tu le caselle)';let confirmMsg=`Vuoi cambiare la marcatura della cartella in modalità ${labelNewMode}?`;if(isGameStarted)confirmMsg=`ATTENZIONE: La partita è già iniziata!\nSei sicuro di voler cambiare la marcatura in: ${labelNewMode}?`;if(confirm(confirmMsg)){db.ref(R(`cards/${cardKey}/mode`)).set(newMode).catch(()=>alert('Modifica non riuscita, riprova.'))}}
 function approveCard(cardKey){db.ref(R(`cards/${cardKey}/approved`)).set(true)}
 function rejectCard(cardKey){if(confirm("Sei sicuro di voler rifiutare ed eliminare questa cartella?")){db.ref(R(`cards/${cardKey}`)).remove()}}
+let regiaListSig=null;
 function renderRegiaCardsList(cardsObj){
   const listEl=document.getElementById('regia-cards-list');const countEl=document.getElementById('participants-count');const count=cardsObj?Object.keys(cardsObj).length:0;
   if(countEl)countEl.innerText=`(Totale: ${count})`; if(!listEl||!regiaAuth)return;
-  if(!cardsObj||count===0){listEl.innerHTML='<i>Nessun partecipante registrato.</i>';return}
+  if(!cardsObj||count===0){regiaListSig=null;listEl.innerHTML='<i>Nessun partecipante registrato.</i>';return}
+  // con centinaia di cartelle si ridisegna solo se cambia qualcosa che si vede nella lista
+  const sig=Object.keys(cardsObj).map(k=>{const c=cardsObj[k];return k+c.approved+c.mode+c.name+c.createdAt}).join('|');if(sig===regiaListSig)return;regiaListSig=sig;
   let listHtml=''; Object.keys(cardsObj).sort((a,b)=>(cardsObj[a].createdAt||0)-(cardsObj[b].createdAt||0)).forEach(k=>{
     let c=cardsObj[k]; let isApproved=c.approved===true;
     listHtml+=`<div class="approval-card-item ${isApproved?'':'pending'}"><div style="display:flex;align-items:center;gap:12px;"><img src="${esc(c.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);" onerror="handlePhotoError(this)" /><div><div style="font-size:1rem;font-weight:bold;color:#fff;">${esc(c.name)}</div><div style="font-size:.8rem;color:var(--gold-light);">Modalità: ${c.mode==='auto'?'🤖 Auto':'✍️ Manuale'}</div><div style="font-size:.75rem;color:${isApproved?'#2ecc71':'#f39c12'};font-weight:bold;margin-top:2px;">${isApproved?'✓ Cartella Approvata':'⏳ In attesa di verifica'}</div></div></div><div style="display:flex;flex-direction:column;gap:4px;">${!isApproved?`<button class="btn btn-sm btn-success" style="padding:6px 12px;font-size:.85rem;" onclick="approveCard('${k}')">✓ Approva</button><button class="btn btn-sm btn-danger" style="padding:4px 8px;font-size:.75rem;" onclick="rejectCard('${k}')">✕ Rifiuta</button>`:`<button class="btn btn-sm btn-danger" style="padding:4px 8px;font-size:.75rem;" onclick="rejectCard('${k}')">Elimina</button>`}</div></div>`;
@@ -646,10 +651,12 @@ function openFullscreenCard(cardKey){
   }
 }
 function closeFullscreenCard(){activeFullscreenKey=null;document.getElementById('fullscreen-card-overlay').style.display='none';renderMyCards()}
-function checkAutomaticWins(){
+// stageIdx = premio in gioco quando è uscito il numero: se nel frattempo è già stato assegnato, non si fa nulla
+function checkAutomaticWins(stageIdx){
   db.ref(R('cards')).once('value',snapshot=>{
     const cardsObj=snapshot.val();if(!cardsObj)return;
-    const currentStage=PRIZE_STAGES[currentStageIndex];if(!currentStage)return;
+    if(stageIdx===undefined)stageIdx=currentStageIndex;if(stageIdx!==currentStageIndex||activeWinnerObj)return;
+    const currentStage=PRIZE_STAGES[stageIdx];if(!currentStage)return;
     const need={AMBO:2,TERNO:3,QUATERNA:4,CINQUINA:5}[currentStage];
     const tombolaCards=(Array.isArray(confirmedWinnersObjects)?confirmedWinnersObjects:Object.values(confirmedWinnersObjects||{})).filter(w=>w&&w.stage==='TOMBOLA').map(w=>w.cardId);
     const winners=[];
@@ -664,38 +671,41 @@ function checkAutomaticWins(){
     });
     if(!winners.length)return;
     // Pari merito: vince la somma più alta dei numeri vincenti; a parità resta chi si è iscritto prima
-    winners.sort((a,b)=>b.score-a.score);
+    winners.sort((a,b)=>b.score-a.score||(a.card.createdAt||0)-(b.card.createdAt||0));
     const w=winners[0];
     const foundWinner={cardId:w.cardId,name:w.card.name,photo:w.card.photo,stage:currentStage,score:w.score};
     if(winners.length>1)foundWinner.others=winners.slice(1,21).map(o=>({name:String(o.card.name||'').slice(0,60),score:o.score}));
-    if(!sameWinner(activeWinnerObj,foundWinner)){db.ref(R('currentWinner')).set(foundWinner)}
+    // il primo vincitore annunciato non si sostituisce, anche con più telefoni in regia
+    db.ref(R('currentWinner')).transaction(cur=>{if(cur||stageIdx!==currentStageIndex)return;return foundWinner});
   });
 }
 function confirmAndCloseWinnerModal(){
   stopAllAudioCompletely();
   const hide=()=>{document.getElementById('winner-modal').style.display='none';document.getElementById('regia-win-alert').style.display='none';resumeBgMusic()};
-  const w=activeWinnerObj;if(!w){hide();return}
-  let finalW=w;
-  // Sicuro anche con più telefoni in regia: solo il primo "Convalida" conta, gli altri non fanno nulla
-  db.ref(R('currentWinner')).transaction(cur=>{if(!cur||!sameWinner(cur,w))return;finalW=cur;return null},(err,committed)=>{
-    hide();if(err||!committed)return;
-    db.ref(R('allWinnersList')).transaction(list=>{const arr=Array.isArray(list)?list.slice():Object.values(list||{});if(arr.some(x=>sameWinner(x,finalW)))return arr;arr.push(finalW);return arr});
-    const next=PRIZE_STAGES.indexOf(finalW.stage)+1;
-    db.ref(R('gameState/currentStageIndex')).transaction(v=>Math.max(v||0,next));
-    if(next>=PRIZE_STAGES.length){db.ref(R('gameOver')).set(true)}
+  const w=activeWinnerObj;if(!w||!regiaAuth){hide();return}
+  // Prima si registrano vincitore e premio successivo, poi si chiude la vincita: ogni passo si può ripetere
+  // senza danni (più telefoni in regia, doppio tocco, connessione che cade) e la partita non resta a metà.
+  const next=PRIZE_STAGES.indexOf(w.stage)+1;
+  db.ref(R('allWinnersList')).transaction(list=>{const arr=Array.isArray(list)?list.slice():Object.values(list||{});if(arr.some(x=>sameWinner(x,w)))return arr;arr.push(w);return arr});
+  db.ref(R('gameState/currentStageIndex')).transaction(v=>Math.max(v||0,next));
+  db.ref(R('currentWinner')).transaction(cur=>{if(!cur||!sameWinner(cur,w))return;return null},err=>{
+    if(activeWinnerObj){ // vincita ancora aperta: il pulsante deve restare visibile
+      document.getElementById('winner-modal').style.display='flex';showRegiaWinAlert(activeWinnerObj);
+      if(err)alert('Convalida non riuscita (connessione?). Premi di nuovo "Convalida".');return}
+    hide();if(next>=PRIZE_STAGES.length)db.ref(R('gameOver')).set(true);
   });
+}
+function showRegiaWinAlert(winner){
+  if(!regiaAuth||!winner)return;document.getElementById('regia-win-alert').style.display='block';
+  document.getElementById('regia-win-alert-text').innerText=`${winner.name} ha fatto ${winner.stage} (${prizesConfig[winner.stage]})!`+(winner.others&&winner.others.length?`\n⚖️ PARI MERITO: vince ${winner.name} con la somma più alta (${winner.score}). Battuti: ${winner.others.map(o=>o.name+' ('+o.score+')').join(', ')}`:'');
 }
 function resetGame(){
   if(confirm("Sei sicuro di voler azzerare la partita e iniziare da capo? Verranno cancellate anche tutte le cartelle!")){
     stopAllAudioCompletely();
     archiveGame().finally(()=>{
-    // Non azzeriamo più prizesConfig su Firebase per fare in modo che rimangano salvati gli ultimi premi inseriti
-    db.ref(R('gameState')).set({currentStageIndex:0,drawnNumbers:[],lastDrawn:0});
-    db.ref(R('currentWinner')).remove();
-    db.ref(R('allWinnersList')).remove();
-    db.ref(R('gameOver')).remove();
-    db.ref(R('cards')).remove(); // 👈 QUESTA È LA RIGA AGGIUNTA PER CANCELLARE TUTTE LE SCHEDE/CARTELLE
-    setTimeout(()=>{ location.reload(); }, 500);
+    // Azzera tutto in un colpo solo (i premi impostati restano) e ricarica solo quando il server ha confermato
+    db.ref(DBROOT||'/').update({gameState:{currentStageIndex:0,drawnNumbers:[],lastDrawn:0},currentWinner:null,allWinnersList:null,gameOver:null,cards:null})
+      .then(()=>location.reload()).catch(()=>alert('Azzeramento non riuscito: controlla la connessione e riprova.'));
     });
   }
 }
@@ -727,9 +737,9 @@ function watchMyCard(key){if(myCardRefs[key])return;const ref=db.ref(R('cards/'+
 function startListeners(){
 if(listenersStarted)return;listenersStarted=true;
 localMyCardsKeys.forEach(watchMyCard);
-db.ref(R('gameState')).on('value',snapshot=>{const state=snapshot.val()||{};drawnNumbers=state.drawnNumbers||[];currentStageIndex=state.currentStageIndex||0;updateStageVisuals();for(let i=1;i<=90;i++){const ballEl=document.getElementById(`cell-${i}`);if(ballEl){if(drawnNumbers.includes(i))ballEl.classList.add('drawn');else ballEl.classList.remove('drawn')}}const lastValBadge=document.getElementById('banner-last-drawn-val');if(lastValBadge)lastValBadge.innerText=state.lastDrawn?state.lastDrawn:"--";if(state.lastDrawn&&lastAnimatedNumber!==null&&state.lastDrawn!==lastAnimatedNumber)showExtractionAnimation(state.lastDrawn);lastAnimatedNumber=state.lastDrawn||0;renderMyCards();if(activeFullscreenKey)openFullscreenCard(activeFullscreenKey)});
+db.ref(R('gameState')).on('value',snapshot=>{const state=snapshot.val()||{};drawnNumbers=state.drawnNumbers||[];currentStageIndex=state.currentStageIndex||0;updateStageVisuals();for(let i=1;i<=90;i++){const ballEl=document.getElementById(`cell-${i}`);if(ballEl){if(drawnNumbers.includes(i))ballEl.classList.add('drawn');else ballEl.classList.remove('drawn')}}const lastValBadge=document.getElementById('banner-last-drawn-val');if(lastValBadge)lastValBadge.innerText=state.lastDrawn?state.lastDrawn:"--";if(state.lastDrawn&&lastAnimatedNumber!==null&&state.lastDrawn!==lastAnimatedNumber){showExtractionAnimation(state.lastDrawn);if(regiaAuth){const si=currentStageIndex;setTimeout(()=>checkAutomaticWins(si),1500)}}lastAnimatedNumber=state.lastDrawn||0;renderMyCards();if(activeFullscreenKey)openFullscreenCard(activeFullscreenKey)});
 db.ref(R('allWinnersList')).on('value',snapshot=>{const list=snapshot.val();confirmedWinnersObjects=list||[];renderSouvenirList();archiveAllCaricatures()});
-let renderedWinnerKey=null;
+let renderedWinnerKey=null,gameOverTimer=null;
 db.ref(R('currentWinner')).on('value',snapshot=>{
   const winner=snapshot.val();activeWinnerObj=winner;if(winner&&!winner.tie&&winner.caricatureUrl)archiveCaricature(winner);
   const modal=document.getElementById('winner-modal');const regiaAlert=document.getElementById('regia-win-alert');
@@ -741,7 +751,7 @@ db.ref(R('currentWinner')).on('value',snapshot=>{
       <div class="selfie-slide-box" id="box-selfie"><div class="nfl-badge-label">FOTO VINCITORE</div><img src="${esc(winner.photo)}" class="nfl-photo" alt="Foto Vincitore" onerror="handlePhotoError(this)"><div class="winner-info-overlay"><div class="winner-name-text">${esc(winner.name)}</div><div class="winner-prize-text">${winner.stage}: ${esc(prizesConfig[winner.stage])}</div>${winner.others&&winner.others.length?`<div class="winner-prize-text" style="font-size:.8em;opacity:.9">Pari merito con ${esc(winner.others.map(o=>o.name).join(', '))}: vince la somma più alta (${winner.score})</div>`:''}</div></div>
       <div class="cartoon-slide-box" id="box-cartoon"><div class="nfl-badge-label">🎨 LA SUA CARICATURA</div><div class="caricature-drawing" id="caricature-drawing"><div class="pencil" id="caricature-emoji">🎨</div><div id="caricature-msg" class="caricature-msg">Stiamo creando<br>la tua caricatura…</div><div class="cbar"><div id="caricature-bar"></div></div></div><img id="winner-caricature-img" class="nfl-photo-cartoon" alt="Caricatura" style="display:none"><div class="winner-info-overlay"><div class="winner-name-text">${esc(winner.name)}</div><div class="winner-prize-text">🏆 Campione di ${winner.stage}!</div></div></div>`;
       modal.style.display='flex';
-      if(regiaAuth){regiaAlert.style.display='block';document.getElementById('regia-win-alert-text').innerText=`${winner.name} ha fatto ${winner.stage} (${prizesConfig[winner.stage]})!`+(winner.others&&winner.others.length?`\n⚖️ PARI MERITO: vince ${winner.name} con la somma più alta (${winner.score}). Battuti: ${winner.others.map(o=>o.name+' ('+o.score+')').join(', ')}`:'')}
+      showRegiaWinAlert(winner);
       setTimeout(()=>{const w=activeWinnerObj;if(!w||w.caricatureStatus==='failed')return;const selfieBox=document.getElementById('box-selfie');const cartoonBox=document.getElementById('box-cartoon');if(selfieBox)selfieBox.classList.add('slid-left');if(cartoonBox)cartoonBox.classList.add('visible')},500);
       celebrateConfetti();startCaricatureSuspense();
       // se nessuna Regia collegata inizia a disegnare entro 12 secondi, resta solo il selfie
@@ -752,12 +762,12 @@ db.ref(R('currentWinner')).on('value',snapshot=>{
   } else {renderedWinnerKey=null;clearTimeout(caricatureWaitTimer);stopCaricatureSuspense();const ms=document.getElementById('my-caricature-save');if(ms){ms.style.display='none';ms.innerHTML=''}modal.style.display='none';if(regiaAlert)regiaAlert.style.display='none';stopAllAudioCompletely()}
 });
 db.ref(R('gameOver')).on('value',snapshot=>{
-  const isOver=snapshot.val();const gameOverOverlay=document.getElementById('game-over-overlay');const nextGameOverlay=document.getElementById('next-game-overlay');
+  const isOver=snapshot.val();clearTimeout(gameOverTimer);const gameOverOverlay=document.getElementById('game-over-overlay');const nextGameOverlay=document.getElementById('next-game-overlay');
   if(isOver){
     playWinMusic();const finalContainer=document.getElementById('final-winners-container');
     if(confirmedWinnersObjects&&confirmedWinnersObjects.length>0){let html='';confirmedWinnersObjects.forEach(w=>{html+=`<div class="final-winner-card"><img src="${esc(w.photo)}" class="final-winner-photo" alt="${esc(w.name)}" onerror="handlePhotoError(this)">${w.caricatureUrl?`<img class="final-winner-caricature" src="${w.caricatureUrl}" alt="Caricatura" onerror="this.remove()">`:''}<div class="final-winner-details"><div class="final-winner-name">${esc(w.name)}</div><div class="final-winner-stage">${w.stage} (${prizesConfig[w.stage]||''})</div></div></div>`});finalContainer.innerHTML=html;celebrateConfetti()}
     else finalContainer.innerHTML=`<div style="font-size:1.4rem;color:var(--gold);font-weight:bold;">Tutti i premi sono stati assegnati con successo! 🏆</div>`;
-    gameOverOverlay.style.display='flex';setTimeout(()=>{gameOverOverlay.style.display='none';nextGameOverlay.style.display='flex'},15000)
+    gameOverOverlay.style.display='flex';gameOverTimer=setTimeout(()=>{gameOverOverlay.style.display='none';nextGameOverlay.style.display='flex'},15000)
   } else {gameOverOverlay.style.display='none';nextGameOverlay.style.display='none'}
 });
 db.ref(R('config')).on('value',snapshot=>{const cfg=snapshot.val();if(cfg&&typeof cfg.winVolume==='number')applyWinVolume(cfg.winVolume);if(cfg&&cfg.caricatureTheme){caricatureTheme=cfg.caricatureTheme}renderThemeSelect();if(cfg){if(cfg.brand){document.getElementById('brand-header-title').innerText=cfg.brand;const cfgBrandInput=document.getElementById('cfg-brand');if(cfgBrandInput)cfgBrandInput.value=cfg.brand}if(cfg.banner){document.getElementById('banner-main-title').innerText=cfg.banner;const cfgBannerInput=document.getElementById('cfg-banner');if(cfgBannerInput)cfgBannerInput.value=cfg.banner}}});
