@@ -713,9 +713,11 @@ function confirmAndCloseWinnerModal(){
     hide();if(next>=PRIZE_STAGES.length)db.ref(R('gameOver')).set(true);
   });
 }
+// spiega perché ha vinto: somma più alta oppure, a somma identica, prima iscrizione
+function tieText(w){return (w.others||[]).some(o=>o.score===w.score)?`stessa somma (${w.score}), vince chi si è iscritto prima`:`vince la somma più alta (${w.score})`}
 function showRegiaWinAlert(winner){
   if(!regiaAuth||!winner)return;document.getElementById('regia-win-alert').style.display='block';
-  document.getElementById('regia-win-alert-text').innerText=`${winner.name} ha fatto ${winner.stage} (${prizesConfig[winner.stage]})!`+(winner.others&&winner.others.length?`\n⚖️ PARI MERITO: vince ${winner.name} con la somma più alta (${winner.score}). Battuti: ${winner.others.map(o=>o.name+' ('+o.score+')').join(', ')}`:'');
+  document.getElementById('regia-win-alert-text').innerText=`${winner.name} ha fatto ${winner.stage} (${prizesConfig[winner.stage]})!`+(winner.others&&winner.others.length?`\n⚖️ PARI MERITO, premio a ${winner.name}: ${tieText(winner)}. Battuti: ${winner.others.map(o=>o.name+' ('+o.score+')').join(', ')}`:'');
 }
 function resetGame(){
   if(confirm("Sei sicuro di voler azzerare la partita e iniziare da capo? Verranno cancellate anche tutte le cartelle!")){
@@ -766,7 +768,7 @@ db.ref(R('currentWinner')).on('value',snapshot=>{
     if(wkey!==renderedWinnerKey){
       renderedWinnerKey=wkey;playWinMusic();const container=document.getElementById('winners-container');
       container.innerHTML=`
-      <div class="selfie-slide-box" id="box-selfie"><div class="nfl-badge-label">FOTO VINCITORE</div><img src="${esc(winner.photo)}" class="nfl-photo" alt="Foto Vincitore" onerror="handlePhotoError(this)"><div class="winner-info-overlay"><div class="winner-name-text">${esc(winner.name)}</div><div class="winner-prize-text">${winner.stage}: ${esc(prizesConfig[winner.stage])}</div>${winner.others&&winner.others.length?`<div class="winner-prize-text" style="font-size:.8em;opacity:.9">Pari merito con ${esc(winner.others.map(o=>o.name).join(', '))}: vince la somma più alta (${winner.score})</div>`:''}</div></div>
+      <div class="selfie-slide-box" id="box-selfie"><div class="nfl-badge-label">FOTO VINCITORE</div><img src="${esc(winner.photo)}" class="nfl-photo" alt="Foto Vincitore" onerror="handlePhotoError(this)"><div class="winner-info-overlay"><div class="winner-name-text">${esc(winner.name)}</div><div class="winner-prize-text">${winner.stage}: ${esc(prizesConfig[winner.stage])}</div>${winner.others&&winner.others.length?`<div class="winner-prize-text" style="font-size:.8em;opacity:.9">Pari merito con ${esc(winner.others.map(o=>o.name).join(', '))}: ${tieText(winner)}</div>`:''}</div></div>
       <div class="cartoon-slide-box" id="box-cartoon"><div class="nfl-badge-label">🎨 LA SUA CARICATURA</div><div class="caricature-drawing" id="caricature-drawing"><div class="pencil" id="caricature-emoji">🎨</div><div id="caricature-msg" class="caricature-msg">Stiamo creando<br>la tua caricatura…</div><div class="cbar"><div id="caricature-bar"></div></div></div><img id="winner-caricature-img" class="nfl-photo-cartoon" alt="Caricatura" style="display:none"><div class="winner-info-overlay"><div class="winner-name-text">${esc(winner.name)}</div><div class="winner-prize-text">🏆 Campione di ${winner.stage}!</div></div></div>`;
       modal.style.display='flex';
       showRegiaWinAlert(winner);
