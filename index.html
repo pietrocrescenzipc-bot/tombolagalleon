@@ -370,7 +370,7 @@ async function saveCaricature(url,name,share){
 /* ===== CARICATURE SU GOOGLE DRIVE =====
    Ogni caricatura dei vincitori va da sola nella cartella Drive "Galleon Social / Caricature tombola" (per post, storie e reel).
    La manda qualsiasi dispositivo entrato in Regia, tramite il ricevitore drive/ricevitore-caricature.gs. Niente Wall, niente PC da tenere acceso. */
-const DRIVE_CARIC_URL='';
+const DRIVE_CARIC_URL='https://script.google.com/macros/s/AKfycbz5o1vxeTW3xUSjOpL3X0sEW7yEozFy__s9-clWR5MpDPhqMGj8F0oaypOncv7JSZEMcw/exec';
 function caricArchivedSet(){try{return new Set(JSON.parse(localStorage.getItem('caric_drive')||'[]'))}catch(e){return new Set()}}
 function caricArchivedAdd(id){try{const a=[...caricArchivedSet(),id].slice(-300);localStorage.setItem('caric_drive',JSON.stringify(a))}catch(e){}}
 const caricArchiving=new Set();
@@ -395,7 +395,7 @@ function archiveAllCaricatures(){try{const all=(Array.isArray(confirmedWinnersOb
 async function archiveOldCaricatures(){
   if(!regiaAuth)return;
   try{const h=(await db.ref(R('history')).get()).val()||{};
-    for(const g of Object.values(h)){if(!g||!(g.at>Date.UTC(2026,11,21,16,30)))continue; // le precedenti sono già su Drive
+    for(const g of Object.values(h)){if(!g||!(g.at>Date.UTC(2026,11,22,12,30)))continue; // le precedenti sono già su Drive
       for(const w of (g.winners||[]))if(w&&w.avatar)await archiveCaricature({cardId:w.cardId,stage:w.stage,name:w.name,caricatureUrl:w.avatar},g.at)}
   }catch(e){console.warn('Recupero caricature',e)}
 }
